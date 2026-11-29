@@ -112,5 +112,10 @@
     <string name="accent_green">Grün</string>
     <string name="accent_orange">Orange</string>
     <string name="accent_rose">Rosé</string>
+    <string name="opt_hide">App ausblenden</string>
+    <string name="opt_unhide">App wieder einblenden</string>
+    <string name="hidden_apps">Ausgeblendete Apps</string>
+    <string name="set_weather">Wetter</string>
+    <string name="set_weather_sub">Neben der Uhr, für den Standort deiner Internetverbindung</string>
     <string name="key_service_description">Macht Axon Launcher zur Startseite von Google TV: Die Home-Taste und die Google-TV-Startseite nach dem Einschalten führen zu Axon Launcher. Optional öffnet die Assistant-Taste die Suche, und zugewiesene Fernbedienungstasten öffnen Apps. Alle anderen Tasten bleiben unverändert. Nach einer Suche in Axon tippt er den Suchbegriff in die gewählte App ein; nur dafür und nur in dieser App liest er kurz den Bildschirminhalt. Sonst liest er nur, welche App gerade vorne ist. Er speichert oder sendet nichts.</string>
 </resources>
