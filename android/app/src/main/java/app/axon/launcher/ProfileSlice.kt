@@ -112,15 +112,14 @@ class ProfileSlice(private val context: Context) {
         val allEntries = accounts.entries.map { (mail, acc) ->
             val n = acc.name.takeIf { it.isNotEmpty() } ?: firstName(mail).orEmpty()
             val isGoogleActive = mail.equals(active, ignoreCase = true)
-            // Google adds a blue checkmark to the active account's picture. Every source is checked for it: the
-            // first one without it becomes the clean picture. Otherwise the clean picture saved while the account
-            // was inactive is used, and only as a last resort the badged one is zoomed until the mark is gone.
+            // Google adds a blue checkmark to the active account's picture. A picture without it is preferred; if
+            // there is none, Google's picture is used unchanged and Axon draws its own checkmark over the mark.
             val sources = listOfNotNull(
                 if (isGoogleActive) detailAvatar(mail) else null,
                 if (isGoogleActive) ACTIVE_PATHS.firstNotNullOfOrNull { p -> bind(p)?.let { firstImage(it) } } else null,
                 acc.icon,
             )
-            val av = cleanAvatar(sources, mail) ?: cleanAvatarPath(mail) ?: sources.firstOrNull()?.let { saveWithoutBadge(it, mail) } ?: avatars[mail].orEmpty()
+            val av = cleanAvatar(sources, mail) ?: cleanAvatarPath(mail) ?: sources.firstOrNull()?.let { saveAsIs(it, mail) } ?: avatars[mail].orEmpty()
             ProfileEntry(account = mail, name = n, avatar = av)
         }
 
@@ -241,30 +240,17 @@ class ProfileSlice(private val context: Context) {
     private fun cleanAvatar(sources: List<IconCompat>, email: String): String? {
         for (icon in sources) {
             val bmp = render(icon) ?: continue
-            if (!hasBottomRightBadge(bmp)) return store(bmp, cleanAvatarFile(email), email)
+            if (findBadge(bmp) == null) return store(bmp, cleanAvatarFile(email), email)
             bmp.recycle()
         }
         return null
     }
 
-    /**
-     * Last resort for a picture with the checkmark: zoom into the centre step by step until the mark is no longer
-     * detected (it sits on the circle's edge, so a slight zoom moves it out of the round avatar).
-     */
-    private fun saveWithoutBadge(icon: IconCompat, email: String): String {
-        val raw = render(icon) ?: return avatars[email].orEmpty()
-        var result = raw
-        for (inset in BADGE_INSETS) {
-            val cropped = Bitmap.createBitmap(raw, inset, inset, AVATAR_PX - inset * 2, AVATAR_PX - inset * 2)
-            val scaled = Bitmap.createScaledBitmap(cropped, AVATAR_PX, AVATAR_PX, true)
-            if (scaled !== cropped) cropped.recycle()
-            if (result !== raw) result.recycle()
-            result = scaled
-            if (!hasBottomRightBadge(result)) break
-        }
-        if (result !== raw) raw.recycle()
-        val file = File(File(context.filesDir, "icons").apply { mkdirs() }, "profile-noc-${Integer.toHexString(email.hashCode())}.png")
-        return store(result, file, email)
+    /** Saves Google's picture unchanged (with its checkmark; the interface covers it with its own). */
+    private fun saveAsIs(icon: IconCompat, email: String): String {
+        val bmp = render(icon) ?: return avatars[email].orEmpty()
+        val file = File(File(context.filesDir, "icons").apply { mkdirs() }, "profile-${Integer.toHexString(email.hashCode())}.png")
+        return store(bmp, file, email)
     }
 
     /** Writes [bitmap] to [file] (when it changed) and returns its path with a content version for caches. */
@@ -280,19 +266,36 @@ class ProfileSlice(private val context: Context) {
         return path
     }
 
-    /** Detects Google's blue checkmark in the bottom-right corner of a 192x192 avatar. */
-    private fun hasBottomRightBadge(bmp: Bitmap): Boolean {
-        var blueCount = 0
-        for (y in 140..182 step 6) {
-            for (x in 140..182 step 6) {
-                val c = bmp.getPixel(x, y)
-                val r = android.graphics.Color.red(c)
-                val g = android.graphics.Color.green(c)
-                val b = android.graphics.Color.blue(c)
-                if (b > 170 && b - r > 50 && g > 90) blueCount++
+    /** Google's checkmark: centre and radius in pixels, including its white ring. */
+    private class Badge(val cx: Int, val cy: Int, val r: Int)
+
+    /**
+     * Finds Google's blue checkmark: a compact blue disc in the bottom-right quarter. A blue background or blue
+     * clothes are not a compact blob there, so they don't count.
+     */
+    private fun findBadge(bmp: Bitmap): Badge? {
+        val w = bmp.width
+        val h = bmp.height
+        var count = 0
+        var minX = w; var maxX = -1; var minY = h; var maxY = -1
+        for (y in h / 2 until h) for (x in w / 2 until w) {
+            val c = bmp.getPixel(x, y)
+            val r = android.graphics.Color.red(c)
+            val g = android.graphics.Color.green(c)
+            val b = android.graphics.Color.blue(c)
+            if (b > 150 && b - r > 60 && g > 80) {
+                count++
+                if (x < minX) minX = x; if (x > maxX) maxX = x
+                if (y < minY) minY = y; if (y > maxY) maxY = y
             }
         }
-        return blueCount >= 4
+        if (count < 40) return null
+        val bw = maxX - minX + 1
+        val bh = maxY - minY + 1
+        // Compact and roughly round, filled for the most part, and not the whole quarter.
+        if (bw < 12 || bh < 12 || bw > w * 0.4 || bh > h * 0.4) return null
+        if (count < bw * bh * 0.35) return null
+        return Badge((minX + maxX) / 2, (minY + maxY) / 2, maxOf(bw, bh) / 2 + w / 32)
     }
 
     private fun firstAction(slice: Slice): PendingIntent? {
@@ -351,8 +354,6 @@ class ProfileSlice(private val context: Context) {
 
     companion object {
         private const val AVATAR_PX = 192
-        /** Zoom steps for removing the checkmark: pixels cut from each side of the 192 px picture. */
-        private val BADGE_INSETS = intArrayOf(20, 26, 32, 38, 44)
         private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
         const val AUTHORITY = "com.google.android.apps.tv.launcherx.sliceprovider"
         /** Settings → Accounts & profiles: every account on the TV with its name and picture. */
