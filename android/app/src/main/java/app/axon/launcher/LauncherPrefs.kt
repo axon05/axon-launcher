@@ -50,7 +50,8 @@ class LauncherPrefs(private val context: Context) {
         }
 
     var homeMode: HomeMode
-        get() = if (readString(KEY_HOME_MODE, "recent") == "classic") HomeMode.CLASSIC else HomeMode.RECENT
+        // Custom layout is the default; an explicit choice is kept.
+        get() = if (readString(KEY_HOME_MODE, "classic") == "recent") HomeMode.RECENT else HomeMode.CLASSIC
         set(value) {
             prefs.edit().putString(scoped(KEY_HOME_MODE), if (value == HomeMode.CLASSIC) "classic" else "recent").apply()
         }
