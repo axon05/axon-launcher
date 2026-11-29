@@ -249,19 +249,23 @@ private fun ProfileCardItem(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(84.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-                val bmp = avatar
-                if (bmp != null) {
-                    Image(bitmap = bmp, contentDescription = profile.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else {
-                    Box(Modifier.fillMaxSize().background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = profile.name.trim().firstOrNull()?.uppercase() ?: "P",
-                            style = type.headlineMedium,
-                            color = scheme.onPrimaryContainer,
-                        )
+            Box(Modifier.size(84.dp)) {
+                Box(Modifier.fillMaxSize().clip(CircleShape), contentAlignment = Alignment.Center) {
+                    val bmp = avatar
+                    if (bmp != null) {
+                        Image(bitmap = bmp, contentDescription = profile.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Box(Modifier.fillMaxSize().background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = profile.name.trim().firstOrNull()?.uppercase() ?: "P",
+                                style = type.headlineMedium,
+                                color = scheme.onPrimaryContainer,
+                            )
+                        }
                     }
                 }
+                // Axon's mark on the active profile (it also covers Google's own checkmark).
+                if (active) ActiveProfileBadge(84.dp, Modifier.align(Alignment.BottomEnd))
             }
         }
         Spacer(Modifier.height(10.dp))
