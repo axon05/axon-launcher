@@ -112,5 +112,10 @@
     <string name="accent_green">Verde</string>
     <string name="accent_orange">Laranja</string>
     <string name="accent_rose">Rosa</string>
+    <string name="opt_hide">Ocultar app</string>
+    <string name="opt_unhide">Mostrar novamente</string>
+    <string name="hidden_apps">Apps ocultos</string>
+    <string name="set_weather">Clima</string>
+    <string name="set_weather_sub">Ao lado do relógio, para o local da sua conexão de internet</string>
     <string name="key_service_description">Torna o Axon Launcher a tela inicial do Google TV: o botão Início e o início do Google TV ao ligar levam ao Axon Launcher. Opcionalmente, o botão do Assistente abre a pesquisa e os botões atribuídos abrem apps. Os demais botões não mudam. Após uma pesquisa no Axon, ele digita o termo no app escolhido; só para isso e só nesse app ele lê a tela rapidamente. Fora isso, só vê qual app está à frente. Não salva nem envia nada.</string>
 </resources>
