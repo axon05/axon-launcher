@@ -1,6 +1,8 @@
 package app.axon.launcher.ui
 
 import app.axon.launcher.R
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
@@ -350,6 +352,8 @@ fun SettingsSidePanel(
     onInstallUpdate: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    accent: app.axon.launcher.Accent = app.axon.launcher.Accent.CYAN,
+    onCycleAccent: () -> Unit = {},
 ) {
     val firstFocus = remember { FocusRequester() }
     SidePanel(visible = visible, width = 440.dp) {
@@ -368,6 +372,14 @@ fun SettingsSidePanel(
             ActionItem(
                 stringResource(R.string.set_dark), Icons.Rounded.DarkMode, sounds, onToggleTheme,
                 trailing = { Switch(checked = themeMode == ThemeMode.DARK, onCheckedChange = null) },
+            )
+            // Each press moves to the next accent colour; the dot shows the current one.
+            ActionItem(
+                stringResource(R.string.accent_title), Icons.Rounded.Palette, sounds, onCycleAccent,
+                supporting = stringResource(accent.label),
+                trailing = {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                },
             )
             ActionItem(
                 stringResource(R.string.set_sounds), Icons.Rounded.VolumeUp, sounds, onToggleSounds,
