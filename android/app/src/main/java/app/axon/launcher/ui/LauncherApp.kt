@@ -55,6 +55,8 @@ fun LauncherApp(
     onAnswerHomeButton: (open: Boolean) -> Unit,
     onMediaAction: (String) -> Unit,
     onCheckPermissions: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onPostponeUpdate: () -> Unit,
     onToggleHomeMode: () -> Unit,
     onAddToHome: (CatalogEntry) -> Unit,
     onRemoveFromHome: (CatalogEntry) -> Unit,
@@ -192,6 +194,8 @@ fun LauncherApp(
                 onOpenAccessibility = onOpenAccessibility,
                 onOpenPreviousLauncher = onOpenPreviousLauncher,
                 onCheckPermissions = onCheckPermissions,
+                update = state.update,
+                onInstallUpdate = onInstallUpdate,
             )
 
             ProfileSwitcherOverlay(
@@ -223,6 +227,11 @@ fun LauncherApp(
                 onLaunchApp = onLaunchEntry,
                 onVoice = onVoiceSearch,
             )
+
+            val update = state.update
+            if (state.overlay == Overlay.UpdatePrompt && update != null) {
+                UpdateDialog(update, state.updating, sounds, onInstall = onInstallUpdate, onLater = onPostponeUpdate)
+            }
 
             if (state.overlay == Overlay.HomeButtonPrompt) {
                 HomeButtonDialog(sounds = sounds, onOpen = { onAnswerHomeButton(true) }, onLater = { onAnswerHomeButton(false) })
