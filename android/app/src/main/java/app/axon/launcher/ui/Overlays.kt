@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -327,14 +328,24 @@ fun SettingsSidePanel(
     onOpenAccessibility: () -> Unit,
     onOpenPreviousLauncher: () -> Unit,
     onCheckPermissions: () -> Unit,
+    update: app.axon.launcher.UpdateInfo? = null,
+    onInstallUpdate: () -> Unit = {},
 ) {
     val firstFocus = remember { FocusRequester() }
     SidePanel(visible = visible, width = 440.dp) {
         LaunchedEffect(visible) { if (visible) runCatching { firstFocus.requestFocus() } }
         PanelHeader(stringResource(R.string.sys_settings))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (update != null) {
+                ActionItem(
+                    stringResource(R.string.update_settings, update.version), Icons.Rounded.SystemUpdate, sounds, onInstallUpdate,
+                    Modifier.focusRequester(firstFocus),
+                    supporting = stringResource(R.string.update_settings_sub),
+                )
+            }
             ActionItem(
-                stringResource(R.string.set_tv), Icons.Rounded.Settings, sounds, onOpenTvSettings, Modifier.focusRequester(firstFocus),
+                stringResource(R.string.set_tv), Icons.Rounded.Settings, sounds, onOpenTvSettings,
+                if (update == null) Modifier.focusRequester(firstFocus) else Modifier,
                 supporting = stringResource(R.string.set_tv_sub),
             )
             ActionItem(
@@ -384,6 +395,27 @@ fun HomeButtonDialog(sounds: UiSounds, onOpen: () -> Unit, onLater: () -> Unit) 
         },
         confirmButton = {
             Button(onClick = { sounds.playSelect(); onOpen() }, modifier = Modifier.focusRequester(openFocus)) { Text(stringResource(R.string.open_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.later)) } },
+    )
+}
+
+/** Offers a newer release: install now or later (the settings keep an entry for it). */
+@Composable
+fun UpdateDialog(update: app.axon.launcher.UpdateInfo, updating: Boolean, sounds: UiSounds, onInstall: () -> Unit, onLater: () -> Unit) {
+    val installFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { installFocus.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onLater,
+        icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
+        title = { Text(stringResource(R.string.update_title)) },
+        text = { Text(stringResource(R.string.update_text, update.version)) },
+        confirmButton = {
+            Button(
+                onClick = { sounds.playSelect(); onInstall() },
+                enabled = !updating,
+                modifier = Modifier.focusRequester(installFocus),
+            ) { Text(stringResource(if (updating) R.string.update_downloading else R.string.update_install)) }
         },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.later)) } },
     )
