@@ -22,6 +22,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.withFrameNanos
@@ -82,9 +89,17 @@ fun AllAppsScreen(
     val pulse = rememberSelectionColor()
     val labelFade = remember { MotionScheme.standard() }.defaultEffectsSpec<Float>()
 
-    val sortedEntries = remember(state.allEntries, state.lastUsed, state.allAppsSort) {
+    val allSorted = remember(state.allEntries, state.lastUsed, state.allAppsSort) {
         AppOrder.sortAllApps(state.allEntries, state.lastUsed, state.allAppsSort)
     }
+    // Hidden apps sit behind a "Hidden apps" row at the end; it opens and closes with OK.
+    val visibleEntries = remember(allSorted, state.hidden) { AppOrder.withoutHidden(allSorted, state.hidden) }
+    val hiddenEntries = remember(allSorted, state.hidden) { AppOrder.onlyHidden(allSorted, state.hidden) }
+    var showHidden by remember { mutableStateOf(false) }
+    if (hiddenEntries.isEmpty()) showHidden = false
+    LaunchedEffect(active) { if (!active) showHidden = false }
+    // Tiles in grid order: what the title above the grid names by index.
+    val sortedEntries = if (showHidden) visibleEntries + hiddenEntries else visibleEntries
 
     val firstItemRequester = remember { FocusRequester() }
     var focusedIndex by remember { mutableIntStateOf(0) }
@@ -110,7 +125,7 @@ fun AllAppsScreen(
             ) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(text = stringResource(R.string.all_apps), style = type.headlineMedium, color = scheme.onSurface)
-                    Text(text = "${sortedEntries.size}", style = type.titleMedium, color = scheme.onSurfaceVariant)
+                    Text(text = "${visibleEntries.size}", style = type.titleMedium, color = scheme.onSurfaceVariant)
                 }
                 // Connected button group: the checked button is fully rounded, the focused one grows a bit.
                 Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -159,7 +174,7 @@ fun AllAppsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                itemsIndexed(items = sortedEntries, key = { _, entry -> entry.appId }) { index, entry ->
+                itemsIndexed(items = visibleEntries, key = { _, entry -> entry.appId }) { index, entry ->
                     AppTileCard(
                         entry = entry,
                         appArt = appArt,
@@ -175,6 +190,38 @@ fun AllAppsScreen(
                         },
                         modifier = if (index == 0) Modifier.focusRequester(firstItemRequester) else Modifier,
                     )
+                }
+                if (hiddenEntries.isNotEmpty()) {
+                    item(key = "hiddenHeader", span = { GridItemSpan(maxLineSpan) }) {
+                        HiddenAppsRow(
+                            count = hiddenEntries.size,
+                            open = showHidden,
+                            focusable = active,
+                            sounds = sounds,
+                            onFocused = { focusedIndex = -1 },
+                            onToggle = { showHidden = !showHidden },
+                        )
+                    }
+                }
+                if (showHidden) {
+                    itemsIndexed(items = hiddenEntries, key = { _, entry -> "hidden:" + entry.appId }) { i, entry ->
+                        val index = visibleEntries.size + i
+                        AppTileCard(
+                            entry = entry,
+                            appArt = appArt,
+                            isRunning = state.runningAppId == entry.appId,
+                            pulse = pulse,
+                            tileSize = 132.dp,
+                            focusable = active,
+                            onClick = { sounds.playSelect(); onLaunchEntry(entry) },
+                            onLongClick = { sounds.playMenu(); onOpenOptions(entry) },
+                            onFocused = {
+                                if (focusedIndex != index) sounds.playMove()
+                                focusedIndex = index
+                            },
+                            modifier = Modifier.graphicsLayer { alpha = 0.6f },
+                        )
+                    }
                 }
             }
 
@@ -228,5 +275,41 @@ private fun SortButton(
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** The row before the hidden apps: "Hidden apps · n" with an arrow; OK opens or closes the section. */
+@Composable
+private fun HiddenAppsRow(
+    count: Int,
+    open: Boolean,
+    focusable: Boolean,
+    sounds: UiSounds,
+    onFocused: () -> Unit,
+    onToggle: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    LaunchedEffect(focused) { if (focused) { sounds.playMove(); onFocused() } }
+    Row(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(if (focused) scheme.primaryContainer else scheme.surfaceContainer)
+            .focusProperties { canFocus = focusable }
+            .ignoreForeignOkPress()
+            .clickable(interactionSource = interaction, indication = null) { sounds.playSelect(); onToggle() }
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        val tint = if (focused) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+        Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(stringResource(R.string.hidden_apps), style = MaterialTheme.typography.titleMedium, color = if (focused) scheme.onPrimaryContainer else scheme.onSurface)
+        Text("$count", style = MaterialTheme.typography.titleMedium, color = tint)
+        Spacer(Modifier.weight(1f))
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = tint)
     }
 }
