@@ -100,7 +100,7 @@ fun LauncherApp(
         LocalLayoutDirection provides if (state.dev.rtl) LayoutDirection.Rtl else LocalLayoutDirection.current,
         LocalDensity provides Density(density.density, density.fontScale * state.dev.fontScale),
     ) {
-    LauncherTheme(mode = state.themeMode) {
+    LauncherTheme(mode = state.themeMode, accent = state.accent) {
         val motion = MaterialTheme.motionScheme
         val revealSpec = motion.defaultSpatialSpec<Float>()
         val tileColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -212,6 +212,8 @@ fun LauncherApp(
                 updateCheck = state.updateCheck,
                 onInstallUpdate = onOpenUpdate,
                 onOpenAbout = { onDeveloperAction("about") },
+                accent = state.accent,
+                onCycleAccent = { onDeveloperAction("cycleAccent") },
                 onCheckUpdate = onCheckUpdate,
             )
 
