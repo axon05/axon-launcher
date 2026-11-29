@@ -371,21 +371,18 @@ fun SettingsSidePanel(
             ActionItem(stringResource(R.string.set_previous), Icons.Rounded.Launch, sounds, onOpenPreviousLauncher)
             // Always here: installs a known update, otherwise checks GitHub right now.
             val version = app.axon.launcher.BuildConfig.VERSION_NAME
-            if (update != null) {
-                ActionItem(
-                    stringResource(R.string.update_settings, update.version), Icons.Rounded.SystemUpdate, sounds, onInstallUpdate,
-                    supporting = stringResource(R.string.update_settings_sub),
-                )
-            } else {
-                ActionItem(
-                    stringResource(R.string.update_check), Icons.Rounded.SystemUpdate, sounds, onCheckUpdate,
-                    supporting = when (updateCheck) {
-                        UpdateCheck.CHECKING -> stringResource(R.string.update_checking)
-                        UpdateCheck.FAILED -> stringResource(R.string.update_check_failed)
-                        UpdateCheck.IDLE -> stringResource(R.string.update_up_to_date, version)
-                    },
-                )
-            }
+            // One item whose text and action change, so focus stays on it when a check finds an update.
+            ActionItem(
+                if (update != null) stringResource(R.string.update_settings, update.version) else stringResource(R.string.update_check),
+                Icons.Rounded.SystemUpdate, sounds,
+                if (update != null) onInstallUpdate else onCheckUpdate,
+                supporting = when {
+                    update != null -> stringResource(R.string.update_settings_sub)
+                    updateCheck == UpdateCheck.CHECKING -> stringResource(R.string.update_checking)
+                    updateCheck == UpdateCheck.FAILED -> stringResource(R.string.update_check_failed)
+                    else -> stringResource(R.string.update_up_to_date, version)
+                },
+            )
         }
     }
 }
