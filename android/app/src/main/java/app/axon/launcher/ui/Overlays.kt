@@ -1,6 +1,11 @@
 package app.axon.launcher.ui
 
 import app.axon.launcher.R
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DeveloperMode
+import app.axon.launcher.DevOverrides
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.animateFloatAsState
@@ -344,6 +349,7 @@ fun SettingsSidePanel(
     updateCheck: UpdateCheck = UpdateCheck.IDLE,
     onInstallUpdate: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
 ) {
     val firstFocus = remember { FocusRequester() }
     SidePanel(visible = visible, width = 440.dp) {
@@ -395,6 +401,10 @@ fun SettingsSidePanel(
                     else -> stringResource(R.string.update_up_to_date, version)
                 },
             )
+            ActionItem(
+                stringResource(R.string.about_title), Icons.Rounded.Info, sounds, onOpenAbout,
+                supporting = stringResource(R.string.about_version, version, app.axon.launcher.BuildConfig.VERSION_CODE),
+            )
         }
     }
 }
@@ -418,6 +428,124 @@ fun HomeButtonDialog(sounds: UiSounds, onOpen: () -> Unit, onLater: () -> Unit) 
         },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.later)) } },
     )
+}
+
+/** About: version (press five times quickly for the developer menu), credits and licenses. */
+@Composable
+fun AboutPanel(
+    visible: Boolean,
+    developer: Boolean,
+    sounds: UiSounds,
+    onVersionTap: () -> Unit,
+    onOpenDeveloper: () -> Unit,
+) {
+    val firstFocus = remember { FocusRequester() }
+    val version = app.axon.launcher.BuildConfig.VERSION_NAME
+    SidePanel(visible = visible, width = 480.dp) {
+        LaunchedEffect(visible) { if (visible) runCatching { firstFocus.requestFocus() } }
+        PanelHeader(stringResource(R.string.about_title))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Like the build number in Android: five quick presses unlock the developer menu.
+            ActionItem(
+                "Axon Launcher", Icons.Rounded.Info, sounds, onVersionTap, Modifier.focusRequester(firstFocus),
+                supporting = stringResource(R.string.about_version, version, app.axon.launcher.BuildConfig.VERSION_CODE),
+            )
+            ActionItem(stringResource(R.string.about_made_by), Icons.Rounded.Person, sounds, {}, supporting = "axon05 · github.com/axon05")
+            ActionItem(stringResource(R.string.about_source), Icons.Rounded.Code, sounds, {}, supporting = "github.com/axon05/axon-launcher")
+            if (developer) {
+                ActionItem("Developer options", Icons.Rounded.DeveloperMode, sounds, onOpenDeveloper, supporting = "Test data, overlays and simulations")
+            }
+            DevSection(stringResource(R.string.about_licenses))
+            LicenseItem("Axon Launcher", "MIT License · axon05", sounds)
+            LicenseItem("Google Sans Flex", "SIL Open Font License 1.1 · Google LLC", sounds)
+            LicenseItem("Jetpack Compose, Material 3, AndroidX", "Apache License 2.0 · Google LLC", sounds)
+            LicenseItem("Material Symbols", "Apache License 2.0 · Google LLC", sounds)
+            LicenseItem(stringResource(R.string.about_data), "JustWatch", sounds)
+        }
+    }
+}
+
+@Composable
+private fun LicenseItem(name: String, license: String, sounds: UiSounds) {
+    ActionItem(name, Icons.Rounded.Description, sounds, {}, supporting = license)
+}
+
+/**
+ * Developer menu (English only, for developers): build and device facts, then switches for every test tool.
+ * The same tools are available over ADB, see docs/DEVELOPERS.md.
+ */
+@Composable
+fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onAction: (String) -> Unit) {
+    val firstFocus = remember { FocusRequester() }
+    val dev = state.dev
+    SidePanel(visible = visible, width = 520.dp) {
+        LaunchedEffect(visible) { if (visible) runCatching { firstFocus.requestFocus() } }
+        PanelHeader("Developer options", "Test values only change what the screen shows")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            DevSection("Status")
+            for ((label, value) in state.devInfo) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            DevSection("Test data")
+            DevSwitch("Demo view", "Axon profile, 4:20 PM, popular apps", state.demo, sounds, Modifier.focusRequester(firstFocus)) { onAction("demo") }
+            DevSwitch("Test accounts", DevOverrides.TEST_NAMES.joinToString(", "), dev.testProfiles != null, sounds) { onAction("testProfiles") }
+            DevSwitch("Test media", "Lorem Ipsum in the player", dev.testMedia != null, sounds) { onAction("testMedia") }
+            DevSwitch("Test apps", "Adds 20 placeholder apps", dev.testApps > 0, sounds) { onAction("testApps") }
+            DevSwitch("Test inputs", "Adds 3 HDMI inputs", dev.testInputs > 0, sounds) { onAction("testInputs") }
+            DevSwitch("Low remote battery", "Remote at 12 %", dev.remoteBattery != null, sounds) { onAction("lowBattery") }
+            DevCycle("Network", dev.network?.name?.lowercase() ?: "real", sounds) { onAction("network") }
+            DevSwitch("Fixed clock", "Always 9:41", dev.clock != null, sounds) { onAction("clock") }
+            DevSection("Overlays")
+            DevSwitch("Alignment grid", "8 dp grid, 48 dp margins", dev.grid, sounds) { onAction("grid") }
+            DevSwitch("Frame rate", "Frames per second in the corner", dev.fps, sounds) { onAction("fps") }
+            DevSwitch("Key log", "Shows the last remote buttons", dev.keyOverlay, sounds) { onAction("keys") }
+            DevSwitch("Right to left", "Mirrored layout for Arabic", dev.rtl, sounds) { onAction("rtl") }
+            DevSwitch("Large text", "Text 30 % larger", dev.fontScale > 1f, sounds) { onAction("fontScale") }
+            DevSection("Simulations")
+            DevAction("Simulate an update", "Version 9.9.9 with a fake download", sounds) { onAction("simulateUpdate") }
+            DevAction("Simulate a failed update check", "As if GitHub can't be reached", sounds) { onAction("simulateUpdateFailure") }
+            DevSwitch("Search offline", "The movie search fails", dev.offlineSearch, sounds) { onAction("offlineSearch") }
+            DevAction("Simulate low memory", "Releases cached artwork", sounds) { onAction("trimMemory") }
+            DevSection("Maintenance")
+            DevAction("Check for updates now", "Asks GitHub right away", sounds) { onAction("checkUpdate") }
+            DevAction("Reconnect services", "Home button service and media listener", sounds) { onAction("rebind") }
+            DevAction("Ask for permissions again", "Runs the first-start prompts", sounds) { onAction("permissions") }
+            DevAction("Clear search history", null, sounds) { onAction("clearHistory") }
+            DevAction("Reset usage order", "Forgets when apps were last opened", sounds) { onAction("clearUsage") }
+            DevAction("Write state to the log", "adb logcat -s AxonLauncher", sounds) { onAction("dumpState") }
+            DevAction("Turn off all test values", null, sounds) { onAction("resetDev") }
+            DevAction("Hide developer options", "Unlock again from About", sounds) { onAction("disable") }
+        }
+    }
+}
+
+@Composable
+private fun DevSection(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmallEmphasized,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun DevSwitch(label: String, supporting: String?, checked: Boolean, sounds: UiSounds, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ActionItem(label, Icons.Rounded.DeveloperMode, sounds, onClick, modifier, supporting = supporting,
+        trailing = { Switch(checked = checked, onCheckedChange = null) })
+}
+
+@Composable
+private fun DevCycle(label: String, value: String, sounds: UiSounds, onClick: () -> Unit) {
+    ActionItem(label, Icons.Rounded.DeveloperMode, sounds, onClick, supporting = "Now: $value (press to change)")
+}
+
+@Composable
+private fun DevAction(label: String, supporting: String?, sounds: UiSounds, onClick: () -> Unit) {
+    ActionItem(label, Icons.Rounded.DeveloperMode, sounds, onClick, supporting = supporting)
 }
 
 /** Short status messages (Snackbar, bottom left). */
