@@ -112,5 +112,10 @@
     <string name="accent_green">그린</string>
     <string name="accent_orange">오렌지</string>
     <string name="accent_rose">로즈</string>
+    <string name="opt_hide">앱 숨기기</string>
+    <string name="opt_unhide">다시 표시</string>
+    <string name="hidden_apps">숨긴 앱</string>
+    <string name="set_weather">날씨</string>
+    <string name="set_weather_sub">시계 옆에, 인터넷 연결 위치 기준</string>
     <string name="key_service_description">Axon Launcher를 Google TV의 홈 화면으로 만듭니다. 홈 버튼과 시작 시 Google TV 홈이 Axon Launcher로 이동합니다. 선택적으로 어시스턴트 버튼으로 검색을 열고, 지정한 버튼으로 앱을 엽니다. 다른 버튼은 그대로입니다. Axon에서 검색한 후 선택한 앱에 검색어를 입력하며, 이때만 해당 앱에서 화면을 잠깐 읽습니다. 그 외에는 앞에 있는 앱만 확인합니다. 아무것도 저장하거나 전송하지 않습니다.</string>
 </resources>
