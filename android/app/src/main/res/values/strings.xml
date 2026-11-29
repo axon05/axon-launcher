@@ -97,5 +97,10 @@
     <string name="update_downloading">Downloading …</string>
     <string name="update_settings">Update to %1$s</string>
     <string name="update_settings_sub">Download and install the new version</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_up_to_date">Version %1$s is up to date</string>
+    <string name="update_version">Version %1$s</string>
+    <string name="update_checking">Checking …</string>
+    <string name="update_check_failed">GitHub can\'t be reached right now</string>
     <string name="key_service_description">Makes Axon Launcher the home screen of Google TV: the Home button and Google TV\'s home screen after start-up lead to Axon Launcher. Optionally the Assistant button opens the search, and assigned remote buttons open apps. All other buttons stay unchanged. After a search in Axon it types the term into the chosen app; only for that, and only in that app, does it briefly read the screen. Otherwise it only reads which app is in front. It stores and sends nothing.</string>
 </resources>
