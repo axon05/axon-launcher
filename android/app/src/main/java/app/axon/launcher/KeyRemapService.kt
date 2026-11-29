@@ -64,6 +64,9 @@ class KeyRemapService : AccessibilityService() {
         instance = this
         Log.i(Axon.TAG, "Key service ready: home key $homeKey, assistant $assistKey, ${buttons.size} remote buttons")
         // Google's home is usually already up before the service connects after boot: cover it now and check again later.
+        // After an app update or a service restart Google's home may already be in front with no new window event:
+        // cover it once the service is up.
+        mainHandler.postDelayed({ coverGoogleHomeInFront() }, 600)
         if (homeKey && SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) {
             showAxon(search = false)
             mainHandler.postDelayed({ if (homeKey && !googleChosen) showAxon(search = false) }, 1500)
@@ -213,6 +216,16 @@ class KeyRemapService : AccessibilityService() {
                 .apply { if (search) putExtra(HomeActivity.OPEN_SEARCH, true) })
         } catch (e: Exception) {
             Log.w(Axon.TAG, "Could not open Axon Launcher", e)
+        }
+    }
+
+    /** Shows Axon if Google's (or Fire TV's) home is the active window right now. */
+    private fun coverGoogleHomeInFront() {
+        if (!homeKey || googleChosen || profileChooser || SystemClock.elapsedRealtime() < profileSwitchUntil) return
+        val front = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (front == GoogleTv.LAUNCHERX || front == Fusion.FIRE_LAUNCHER || front == Fusion.FIRE_HOME_STARTER) {
+            Log.i(Axon.TAG, "Google home in front after the service connected; showing Axon")
+            showAxon(search = false)
         }
     }
 
@@ -373,23 +386,25 @@ class AxonVoiceSessionService : android.service.voice.VoiceInteractionSessionSer
         android.service.voice.VoiceInteractionSession(this)
 }
 
+/**
+ * Boot and app update. After boot Axon is started (Google's home comes up first). After an update of this app the
+ * system restarts its services: the key service covers Google's home once it reconnects, and the media listener
+ * is asked to rebind in case the system doesn't do it by itself.
+ */
 class BootReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         KeyRemapService.ensureBound(context)
-        val prefs = try {
-            context.getSharedPreferences(Axon.PREFS, Context.MODE_PRIVATE)
-        } catch (_: Exception) { null }
-        val homeKey = prefs?.getBoolean(KeyRemapService.HOME_KEY, true) ?: true
+        MediaBridge.ensureListener(context)
+        if (intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val homeKey = runCatching {
+            context.getSharedPreferences(Axon.PREFS, Context.MODE_PRIVATE).getBoolean(KeyRemapService.HOME_KEY, true)
+        }.getOrDefault(true)
         if (!homeKey) return
-        try {
+        runCatching {
             context.startActivity(
-                Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME)
-                    .setClass(context, HomeActivity::class.java)
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClass(context, HomeActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             )
-        } catch (e: Exception) {
-            Log.w(Axon.TAG, "BootReceiver could not start HomeActivity: ${e.message}")
-        }
+        }.onFailure { Log.w(Axon.TAG, "Could not start the home screen after boot", it) }
     }
 }
