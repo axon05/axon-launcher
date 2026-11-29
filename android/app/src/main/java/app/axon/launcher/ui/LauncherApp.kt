@@ -197,6 +197,8 @@ fun LauncherApp(
                 onCheckPermissions = onCheckPermissions,
                 update = state.update,
                 updateCheck = state.updateCheck,
+                updating = state.updating,
+                updateProgress = state.updateProgress,
                 onInstallUpdate = onInstallUpdate,
                 onCheckUpdate = onCheckUpdate,
             )
@@ -233,7 +235,7 @@ fun LauncherApp(
 
             val update = state.update
             if (state.overlay == Overlay.UpdatePrompt && update != null) {
-                UpdateDialog(update, state.updating, sounds, onInstall = onInstallUpdate, onLater = onPostponeUpdate)
+                UpdateDialog(update, state.updating, state.updateProgress, sounds, onInstall = onInstallUpdate, onLater = onPostponeUpdate)
             }
 
             if (state.overlay == Overlay.HomeButtonPrompt) {
