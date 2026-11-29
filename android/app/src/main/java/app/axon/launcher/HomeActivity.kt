@@ -1112,6 +1112,16 @@ class HomeActivity : ComponentActivity() {
             if (intent.getBooleanExtra(name, false)) developerAction(name)
         }
         if (intent.getBooleanExtra("resetPermissions", false)) developerAction("permissions")
+        if (intent.hasExtra("weather")) {
+            val on = intent.getBooleanExtra("weather", true)
+            prefs.weatherEnabled = on
+            state = state.copy(weatherEnabled = on, weather = if (on) state.weather else null)
+            refreshWeather()
+        }
+        // `--es dev <entry>`: runs one entry of the developer menu exactly like pressing it (see DEV_MENU).
+        intent.getStringExtra("dev")?.let { entry ->
+            if (entry in DEV_MENU) developerAction(entry) else Log.w(Axon.TAG, "Unknown developer menu entry: $entry")
+        }
     }
 
     private fun demoState(s: LauncherState): LauncherState = s.copy(
@@ -1193,6 +1203,14 @@ class HomeActivity : ComponentActivity() {
             • Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit.
         """.trimIndent()
 
+        /** Every entry of the developer menu, by the name `--es dev <entry>` uses (docs/DEVELOPERS.md). */
+        val DEV_MENU = setOf(
+            "demo", "testProfiles", "testMedia", "testApps", "testInputs", "lowBattery", "network", "clock",
+            "grid", "fps", "keys", "rtl", "fontScale",
+            "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory",
+            "checkUpdate", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
+            "open",
+        )
         const val DEBUG = "debug"
         private const val DEMO = "demo"
         private const val DEVELOPER = "developer"
