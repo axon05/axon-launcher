@@ -102,8 +102,9 @@
     <string name="update_whats_new">Yenilikler</string>
     <string name="about_title">Axon Launcher hakkında</string>
     <string name="about_version">Sürüm %1$s (%2$d)</string>
-    <string name="about_made_by">Geliştiren</string>
+    <string name="about_made_by">%1$s tarafından gururla geliştirildi</string>
     <string name="about_source">Kaynak kodu</string>
+    <string name="about_source_scan">Kaynak kodunu açmak için telefonunla tara</string>
     <string name="about_licenses">Lisanslar</string>
     <string name="about_data">Film ve dizi verileri</string>
     <string name="accent_title">Vurgu rengi</string>
