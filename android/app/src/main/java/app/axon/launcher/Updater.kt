@@ -69,12 +69,21 @@ class Updater(private val context: Context) {
     @Volatile var lastCheckFailed = false
         private set
 
-    /** The latest release if it's newer than this build. Asks GitHub at most every [maxAgeMs], otherwise uses the last answer. */
+    /**
+     * The latest release if it's newer than this build. Asks GitHub at most every [maxAgeMs], otherwise uses the last
+     * answer. Requests are conditional (ETag): an unchanged answer costs GitHub's rate limit nothing, so the launcher
+     * can ask every few minutes and a removed or replaced release disappears quickly.
+     */
     fun check(maxAgeMs: Long = CHECK_EVERY_MS): UpdateInfo? {
         val now = System.currentTimeMillis()
         if (now - prefs.getLong(LAST_CHECK, 0L) < maxAgeMs) return cached()
         prefs.edit().putLong(LAST_CHECK, now).apply()
-        val release = runCatching { JSONObject(get(LATEST_RELEASE).decodeToString()) }
+        val body = runCatching { latestRelease() }
+            .getOrElse { Log.w(Axon.TAG, "Update check failed", it); lastCheckFailed = true; return cached() }
+        lastCheckFailed = false
+        // 304 Not Modified: same release as last time.
+        if (body == null) return cached()
+        val release = runCatching { JSONObject(body) }
             .getOrElse { Log.w(Axon.TAG, "Update check failed", it); lastCheckFailed = true; return cached() }
         lastCheckFailed = false
         val version = release.optString("tag_name").removePrefix("v")
@@ -166,15 +175,25 @@ class Updater(private val context: Context) {
         }
     }
 
-    private fun get(url: String): ByteArray {
-        val connection = URL(url).openConnection() as HttpURLConnection
+    /** The latest release as JSON, or null when it didn't change since the last answer (HTTP 304). */
+    private fun latestRelease(): String? {
+        val connection = URL(LATEST_RELEASE).openConnection() as HttpURLConnection
         return try {
             connection.connectTimeout = 8000
             connection.readTimeout = 30000
+            connection.useCaches = false
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "AxonLauncher/${BuildConfig.VERSION_NAME}")
-            if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
-            connection.inputStream.use { it.readBytes() }
+            val etag = prefs.getString(ETAG, null)
+            // Only trust a 304 when the answer it refers to is still stored.
+            if (etag != null && prefs.contains(KNOWN_VERSION_CHECKED)) connection.setRequestProperty("If-None-Match", etag)
+            when (val code = connection.responseCode) {
+                HttpURLConnection.HTTP_NOT_MODIFIED -> null
+                in 200..299 -> connection.inputStream.use { it.readBytes() }.decodeToString().also {
+                    prefs.edit().putString(ETAG, connection.getHeaderField("ETag")).putBoolean(KNOWN_VERSION_CHECKED, true).apply()
+                }
+                else -> error("HTTP $code")
+            }
         } finally {
             connection.disconnect()
         }
@@ -182,7 +201,12 @@ class Updater(private val context: Context) {
 
     companion object {
         private const val LATEST_RELEASE = "https://api.github.com/repos/axon05/axon-launcher/releases/latest"
-        const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+        /** While the launcher is visible it asks GitHub every five minutes. */
+        const val CHECK_EVERY_MS = 5 * 60 * 1000L
+        /** On every start of the launcher and every return to it (e.g. after closing an app). */
+        const val ON_RETURN_MS = 60 * 1000L
+        private const val ETAG = "updateEtag"
+        private const val KNOWN_VERSION_CHECKED = "updateAnswerStored"
         private const val LAST_CHECK = "updateLastCheck"
         private const val KNOWN_VERSION = "updateVersion"
         private const val KNOWN_URL = "updateUrl"
