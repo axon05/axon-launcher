@@ -1,0 +1,784 @@
+package app.axon.launcher
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.BroadcastReceiver
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import app.axon.launcher.ui.LauncherApp
+import app.axon.launcher.ui.LauncherState
+import app.axon.launcher.ui.NetworkKind
+import app.axon.launcher.ui.NowPlaying
+import app.axon.launcher.ui.Overlay
+import app.axon.launcher.ui.ProfileUi
+import app.axon.launcher.ui.Screen
+import app.axon.launcher.ui.SystemAction
+import java.util.concurrent.Executors
+
+/**
+ * The home screen activity. Google's launcher stays installed for profiles, accounts and settings;
+ * [KeyRemapService] brings this activity to the front on Home.
+ */
+class HomeActivity : ComponentActivity() {
+    private lateinit var catalog: DeviceCatalog
+    private lateinit var appArt: AppArt
+    private lateinit var googleTv: GoogleTv
+    private lateinit var prefs: LauncherPrefs
+    private lateinit var profileSlice: ProfileSlice
+    private lateinit var sounds: UiSounds
+    private lateinit var batteries: DeviceBatteries
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val contentSearch by lazy { ContentSearch(this) }
+    private val ioExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "launcher-io").apply { isDaemon = true }
+    }
+    private val clearSwitchRunnable = Runnable { state = state.copy(switchingProfile = null) }
+
+    private var state by mutableStateOf(LauncherState())
+    /**
+     * Demo mode for screenshots (adb `--ez demo true`, persists until `false`): profiles show as "Axon" without
+     * a picture, the clock shows 16:20 and popular apps come first.
+     */
+    private var demo by mutableStateOf(false)
+
+    // ---- Permissions: requested one at a time, rejections are remembered ----
+    private enum class Step { HOME_ROLE, BLUETOOTH, HOME_BUTTON }
+    private val permissionPrefs by lazy { getSharedPreferences("permissions", MODE_PRIVATE) }
+    private var flowRunning = false
+    private var flowManual = false
+    /** Steps already requested in the current manual round (Settings > Permissions). */
+    private val askedThisRound = HashSet<Step>()
+    private var resumed = false
+
+    /** System "default home app" dialog. */
+    private val roleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != RESULT_OK) decline(Step.HOME_ROLE)
+        flowRunning = false
+        continuePermissionFlow()
+    }
+
+    /** System "Nearby devices" dialog (battery levels of Bluetooth accessories). */
+    /** Mic in the search: speech recognition only returns text, the search runs here. */
+    private val voiceRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!text.isNullOrBlank()) state = state.copy(spokenQuery = text, spokenSeq = state.spokenSeq + 1)
+    }
+
+    private fun listen() {
+        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault().toLanguageTag())
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt))
+        if (runCatching { voiceRequest.launch(intent) }.isFailure) showToast("Voice input is not available on this TV.")
+    }
+
+    private val bluetoothRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { batteries.stop(); if (resumed) batteries.start() } else decline(Step.BLUETOOTH)
+        flowRunning = false
+        continuePermissionFlow()
+    }
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private val packagesReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            intent.data?.schemeSpecificPart?.let { pkg ->
+                appArt.invalidate(pkg)
+                contentSearch.packagesChanged()
+                if (intent.action == Intent.ACTION_PACKAGE_REMOVED && state.runningAppId == pkg) {
+                    state = state.copy(runningAppId = null)
+                }
+            }
+            reloadCatalogAsync()
+        }
+    }
+
+    private val profileSwitchedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            profileSlice.refreshSoon()
+            resetToHome()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        KeyRemapService.ensureBound(this)
+
+        catalog = DeviceCatalog(this)
+        appArt = AppArt(this)
+        googleTv = GoogleTv(this)
+        prefs = LauncherPrefs(this)
+        profileSlice = ProfileSlice(this)
+        sounds = UiSounds(this, prefs.soundsEnabled)
+        batteries = DeviceBatteries(this) { list -> mainHandler.post { state = state.copy(batteries = list) } }
+        applyWindowBackground(prefs.themeMode)
+
+        state = LauncherState(
+            lastUsed = prefs.lastUsed(),
+            themeMode = prefs.themeMode,
+            homeMode = prefs.homeMode,
+            pinned = prefs.pinned,
+            soundsEnabled = prefs.soundsEnabled,
+            homeKeyEnabled = prefs.homeKeyEnabled,
+            serviceEnabled = KeyRemapService.isEnabled(this),
+            network = currentNetwork(),
+        )
+
+        profileSlice.watch { profile ->
+            mainHandler.post {
+                val list = profile.accounts.map { ProfileUi(name = it.name, avatarPath = it.avatar, account = it.account) }
+                val active = ProfileUi(name = profile.name, avatarPath = profile.avatar, account = profile.account)
+                val hadProfile = state.profile.account.isNotBlank()
+                val profileChanged = profile.account.isNotBlank() && !profile.account.equals(prefs.activeProfile, ignoreCase = true)
+                if (profileChanged) {
+                    prefs.activeProfile = profile.account
+                    applyProfilePrefs(active, list, resetHome = hadProfile)
+                    if (hadProfile) showProfileSwitchTransition(active)
+                } else {
+                    state = state.copy(profile = active, profiles = list)
+                }
+            }
+        }
+
+        registerReceivers()
+        registerNetworkCallback()
+        takeIntent(intent)
+        reloadCatalogAsync()
+
+        setContent {
+            LauncherApp(
+                state = if (demo) demoState(state) else state,
+                appArt = appArt,
+                sounds = sounds,
+                onLaunchEntry = ::launchEntry,
+                onOpenOptions = { entry -> state = state.copy(overlay = Overlay.Options(entry)) },
+                onCloseOverlay = { state = state.copy(overlay = Overlay.None) },
+                onCloseApp = ::closeApp,
+                onAppInfo = { entry ->
+                    state = state.copy(overlay = Overlay.None)
+                    showIfError(catalog.openAppInfo(entry.appId))
+                },
+                onMoveToFront = ::moveToFront,
+                onUninstall = { entry ->
+                    state = state.copy(overlay = Overlay.None)
+                    showIfError(catalog.uninstall(entry.appId))
+                },
+                onStartRenameInput = { entry -> state = state.copy(overlay = Overlay.RenameInput(entry)) },
+                onSaveInputName = ::saveInputName,
+                onOpenAllApps = { state = state.copy(screen = Screen.ALL_APPS, overlay = Overlay.None) },
+                onBackToHome = { state = state.copy(screen = Screen.HOME, overlay = Overlay.None) },
+                onToggleAllAppsSort = {
+                    val next = if (state.allAppsSort == AllAppsSort.RECENT) AllAppsSort.NAME else AllAppsSort.RECENT
+                    state = state.copy(allAppsSort = next)
+                },
+                onSystemAction = ::handleSystemAction,
+                onOpenProfiles = ::openProfileSwitcher,
+                onSelectProfile = ::selectProfile,
+                onOpenGoogleProfiles = {
+                    state = state.copy(overlay = Overlay.None)
+                    showIfError(googleTv.open("profiles"))
+                },
+                onManageAccounts = {
+                    state = state.copy(overlay = Overlay.None)
+                    showIfError(googleTv.open("account"))
+                },
+                // Keep the search open behind the app so Back returns to the results.
+                onSearch = { target, q -> showIfError(googleTv.search(target, q)) },
+                contentSearch = contentSearch,
+                onOpenOffer = ::openOffer,
+                onRememberSearch = { q -> state = state.copy(searchHistory = prefs.rememberSearch(q)) },
+                onClearSearchHistory = {
+                    prefs.searchHistory = emptyList()
+                    state = state.copy(searchHistory = emptyList())
+                },
+                onVoiceSearch = ::listen,
+                onOpenTvSettings = {
+                    state = state.copy(overlay = Overlay.None)
+                    showIfError(googleTv.open("settings"))
+                },
+                onToggleTheme = {
+                    val next = if (state.themeMode == ThemeMode.LIGHT) ThemeMode.DARK else ThemeMode.LIGHT
+                    prefs.themeMode = next
+                    applyWindowBackground(next)
+                    state = state.copy(themeMode = next)
+                },
+                onToggleSounds = {
+                    val next = !state.soundsEnabled
+                    prefs.soundsEnabled = next
+                    sounds.enabled = next
+                    state = state.copy(soundsEnabled = next)
+                },
+                onToggleHomeKey = {
+                    val next = !state.homeKeyEnabled
+                    prefs.homeKeyEnabled = next
+                    state = state.copy(homeKeyEnabled = next)
+                },
+                onOpenAccessibility = {
+                    state = state.copy(overlay = Overlay.None)
+                    showIfError(catalog.openAccessibilitySettings())
+                },
+                onAnswerHomeButton = ::answerHomeButton,
+                onMediaAction = ::mediaAction,
+                onToggleHomeMode = ::toggleHomeMode,
+                onAddToHome = ::addToHome,
+                onRemoveFromHome = ::removeFromHome,
+                onStartMoving = ::startMoving,
+                onMoveBy = ::moveBy,
+                onFinishMoving = ::finishMoving,
+                onCheckPermissions = ::recheckPermissions,
+                onOpenPreviousLauncher = {
+                    state = state.copy(overlay = Overlay.None)
+                    showIfError(catalog.openPreviousLauncher())
+                },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeIntent(intent)
+        if (intent.getBooleanExtra(OPEN_SEARCH, false)) {
+            openSearch()
+        } else {
+            resetToHome()
+        }
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
+    }
+
+    private fun declined(step: Step) = permissionPrefs.getBoolean(step.name, false)
+    private fun decline(step: Step) = permissionPrefs.edit().putBoolean(step.name, true).apply()
+
+    /** Whether [step] still needs to be granted. */
+    private fun missing(step: Step): Boolean = when (step) {
+        Step.HOME_ROLE -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
+            val rm = getSystemService(RoleManager::class.java)
+            rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)
+        }.getOrDefault(false)
+        Step.BLUETOOTH -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        // Check the setting, not whether the service is bound: it restarts briefly after an update and that
+        // shouldn't trigger the prompt.
+        Step.HOME_BUTTON -> !KeyRemapService.isEnabled(this) && !android.provider.Settings.Secure.getString(
+            contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ).orEmpty().contains("$packageName/")
+    }
+
+    /** Shows the next missing permission request; each result calls this again. */
+    private fun continuePermissionFlow() {
+        if (flowRunning || !resumed || state.overlay != Overlay.None) return
+        val step = Step.entries.firstOrNull { missing(it) && if (flowManual) it !in askedThisRound else !declined(it) }
+        if (step == null) { flowManual = false; askedThisRound.clear(); return }
+        flowRunning = true
+        if (flowManual) askedThisRound += step
+        when (step) {
+            Step.HOME_ROLE -> runCatching { roleRequest.launch(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME)) }
+                .onFailure { decline(Step.HOME_ROLE); flowRunning = false; continuePermissionFlow() }
+            Step.BLUETOOTH -> bluetoothRequest.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            Step.HOME_BUTTON -> state = state.copy(overlay = Overlay.HomeButtonPrompt)
+        }
+    }
+
+    /** Home button dialog answered; [open] opens the accessibility settings. */
+    private fun answerHomeButton(open: Boolean) {
+        decline(Step.HOME_BUTTON) // asked once; Settings > Permissions asks again
+        flowRunning = false
+        state = state.copy(overlay = Overlay.None)
+        if (open) showIfError(catalog.openAccessibilitySettings()) else continuePermissionFlow()
+    }
+
+    /** Settings > Permissions: ask again for everything still missing, including rejected ones. */
+    private fun recheckPermissions() {
+        Step.entries.forEach { permissionPrefs.edit().remove(it.name).apply() }
+        flowManual = true
+        askedThisRound.clear()
+        flowRunning = false
+        state = state.copy(overlay = Overlay.None)
+        mainHandler.postDelayed({ continuePermissionFlow() }, 300L)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        state = state.copy(visible = true)
+        batteries.start()
+        MediaBridge.attach(this) { refreshNowPlaying() }
+        refreshNowPlaying()
+    }
+
+    /** Another app is in front: release the all apps screen (rebuilt when the launcher comes back). */
+    override fun onStop() {
+        state = state.copy(visible = false)
+        batteries.stop()
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        // Ask for missing permissions once the home screen is visible (rejections are remembered).
+        mainHandler.postDelayed({ continuePermissionFlow() }, 900L)
+        KeyRemapService.ensureBound(this)
+        profileSlice.refreshAsync()
+        MediaBridge.refreshSessions()
+        refreshNowPlaying()
+        state = state.copy(
+            serviceEnabled = KeyRemapService.isEnabled(this),
+            homeKeyEnabled = prefs.homeKeyEnabled,
+            network = currentNetwork(),
+        )
+        reloadCatalogAsync()
+    }
+
+    /** Low memory: release tile artwork (reloaded from the disk cache when needed). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        appArt.trim(level)
+        contentSearch.trim(level)
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        profileSlice.close()
+        sounds.release()
+        try { unregisterReceiver(packagesReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(configReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(profileSwitchedReceiver) } catch (_: Exception) {}
+        networkCallback?.let { cb ->
+            try {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                cm?.unregisterNetworkCallback(cb)
+            } catch (_: Exception) {}
+        }
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    /** Window background matches the theme so nothing flashes on start, return or transitions. */
+    private fun applyWindowBackground(mode: ThemeMode) {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(app.axon.launcher.ui.windowBackground(mode)))
+    }
+
+    private fun resetToHome() {
+        state = state.copy(
+            screen = Screen.HOME,
+            overlay = Overlay.None,
+            homeResetSignal = state.homeResetSignal + 1,
+        )
+    }
+
+    private fun reloadCatalogAsync() {
+        ioExecutor.execute {
+            val entries = catalog.entries()
+            val lastUsed = prefs.lastUsed()
+            val inputs = entries.filter { it.kind == "input" }
+            val homeEntries = homeRow(entries, lastUsed)
+            val actions = SystemAction.entries.filter { action ->
+                when (action) {
+                    SystemAction.INPUTS -> inputs.isNotEmpty()
+                    // Our own search, works without any Google search screen.
+                    SystemAction.SEARCH -> true
+                    else -> googleTv.available(action.featureId)
+                }
+            }
+            mainHandler.post {
+                state = state.copy(
+                    allEntries = entries,
+                    homeEntries = homeEntries,
+                    inputs = inputs,
+                    lastUsed = lastUsed,
+                    systemActions = actions,
+                )
+            }
+            // Prepare the first tiles' artwork now so scrolling never waits.
+            homeEntries.forEach { if (it.kind == "app") runCatching { appArt.load(it.appId) } }
+        }
+    }
+
+    private fun launchEntry(entry: CatalogEntry) {
+        state = state.copy(overlay = Overlay.None)
+        val err = catalog.launch(entry.appId)
+        if (err.isNotEmpty()) {
+            showToast(err)
+            return
+        }
+        val updated = prefs.recordLaunch(entry.appId)
+        state = state.copy(
+            lastUsed = updated,
+            homeEntries = homeRow(state.allEntries, updated),
+            runningAppId = if (entry.kind == "app") entry.appId else state.runningAppId,
+        )
+    }
+
+    private fun closeApp(entry: CatalogEntry) {
+        state = state.copy(overlay = Overlay.None)
+        val err = catalog.close(entry.appId)
+        if (err.isNotEmpty()) {
+            showToast(err)
+        } else {
+            if (state.runningAppId == entry.appId) {
+                state = state.copy(runningAppId = null)
+            }
+            showToast("${entry.name} geschlossen")
+        }
+    }
+
+    /** Reads the active media session (off the main thread, covers are saved there) and updates the player. */
+    private fun refreshNowPlaying() {
+        if (!state.visible) return
+        ioExecutor.execute {
+            val np = runCatching { parseNowPlaying(MediaBridge.nowPlayingJson(this)) }.getOrNull()
+            mainHandler.post {
+                val shown = np?.let(::hideWhenIdle)
+                // Apps report state several times per second; only update on visible changes to avoid redraws.
+                if (!samePlayback(state.nowPlaying, shown)) state = state.copy(nowPlaying = shown)
+            }
+        }
+    }
+
+    private var pausedKey = ""
+    private var pausedSince = 0L
+    private val idleRecheck = Runnable { refreshNowPlaying() }
+
+    /** Same title, app, cover and play state, and position within ±1.5 s of the expected one. */
+    private fun samePlayback(old: NowPlaying?, new: NowPlaying?): Boolean {
+        if (old == null || new == null) return old == new
+        if (old.copy(positionMs = 0L, readAt = 0L) != new.copy(positionMs = 0L, readAt = 0L)) return false
+        val expected = old.positionMs + if (old.playing) ((new.readAt - old.readAt) * old.speed).toLong() else 0L
+        return kotlin.math.abs(expected - new.positionMs) < 1_500L
+    }
+
+    /** Hides a paused player after [MEDIA_IDLE_HIDE_MS]; playing or a new track shows it again. One re-check, no timer. */
+    private fun hideWhenIdle(np: NowPlaying): NowPlaying? {
+        mainHandler.removeCallbacks(idleRecheck)
+        if (np.playing) { pausedKey = ""; pausedSince = 0L; return np }
+        val key = "${np.appId}|${np.title}"
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (key != pausedKey || pausedSince == 0L) { pausedKey = key; pausedSince = now }
+        val idle = now - pausedSince
+        if (idle >= MEDIA_IDLE_HIDE_MS) return null
+        mainHandler.postDelayed(idleRecheck, MEDIA_IDLE_HIDE_MS - idle + 500L)
+        return np
+    }
+
+    private fun parseNowPlaying(json: String): NowPlaying? {
+        val o = org.json.JSONObject(json)
+        if (!o.optBoolean("active")) return null
+        return NowPlaying(
+            title = o.optString("title"),
+            artist = o.optString("artist"),
+            appId = o.optString("appId"),
+            appName = o.optString("appName"),
+            playing = o.optBoolean("playing"),
+            cover = o.optString("cover"),
+            positionMs = o.optLong("position"),
+            durationMs = o.optLong("duration"),
+            speed = o.optDouble("speed", 0.0).toFloat(),
+            readAt = android.os.SystemClock.elapsedRealtime(),
+        )
+    }
+
+    /** Player actions: "toggle", "next", "prev", "open" (the playing app). */
+    private fun mediaAction(cmd: String) {
+        // Open the playing app like from its tile. Casts have no app on the TV, so use the session's own activity.
+        val np = state.nowPlaying
+        if (cmd == "open" && np != null && !np.cast) {
+            val entry = state.allEntries.firstOrNull { it.appId == np.appId }
+            if (entry != null) { launchEntry(entry); return }
+        }
+        showIfError(MediaBridge.action(this, cmd))
+        mainHandler.postDelayed({ refreshNowPlaying() }, 350L)
+    }
+
+    /** Home row for the current mode: by last use or the classic list. */
+    private fun homeRow(all: List<CatalogEntry>, lastUsed: Map<String, Long>): List<CatalogEntry> =
+        if (prefs.homeMode == HomeMode.CLASSIC) AppOrder.classicEntries(all, prefs.pinned) else AppOrder.homeEntries(all, lastUsed)
+
+    private fun applyPinned(ids: List<String>) {
+        prefs.pinned = ids
+        state = state.copy(pinned = ids, homeEntries = homeRow(state.allEntries, state.lastUsed))
+    }
+
+    /** Toggles custom layout. The first switch to classic starts from the current row. */
+    private fun toggleHomeMode() {
+        val next = if (state.homeMode == HomeMode.CLASSIC) HomeMode.RECENT else HomeMode.CLASSIC
+        if (next == HomeMode.CLASSIC && !prefs.pinnedInitialised) prefs.pinned = state.homeEntries.map { it.appId }
+        prefs.homeMode = next
+        state = state.copy(
+            homeMode = next,
+            pinned = prefs.pinned,
+            movingAppId = null,
+            homeEntries = homeRow(state.allEntries, state.lastUsed),
+            homeResetSignal = state.homeResetSignal + 1,
+        )
+    }
+
+    private fun addToHome(entry: CatalogEntry) {
+        state = state.copy(overlay = Overlay.None)
+        applyPinned(AppOrder.pin(prefs.pinned, entry.appId))
+        showToast("${entry.name} zur Startseite hinzugefügt")
+    }
+
+    private fun removeFromHome(entry: CatalogEntry) {
+        state = state.copy(overlay = Overlay.None, movingAppId = null)
+        applyPinned(AppOrder.unpin(prefs.pinned, entry.appId))
+        showToast("${entry.name} von der Startseite entfernt")
+    }
+
+    /** Edit mode: the tile lifts, left/right moves it, OK or Back ends it. */
+    private fun startMoving(entry: CatalogEntry) {
+        state = state.copy(overlay = Overlay.None, screen = Screen.HOME, movingAppId = entry.appId)
+    }
+
+    private fun moveBy(delta: Int) {
+        val id = state.movingAppId ?: return
+        // Move among visible tiles only, so removed or hidden apps don't swallow a key press.
+        val visible = state.homeEntries.map { it.appId }
+        val moved = AppOrder.move(visible, id, delta)
+        if (moved == visible) return
+        applyPinned(moved + prefs.pinned.filter { it !in visible })
+    }
+
+    private fun finishMoving() {
+        if (state.movingAppId != null) state = state.copy(movingAppId = null)
+    }
+
+    private fun moveToFront(entry: CatalogEntry) {
+        val updated = prefs.moveToFront(entry.appId)
+        state = state.copy(
+            overlay = Overlay.None,
+            lastUsed = updated,
+            homeEntries = homeRow(state.allEntries, updated),
+            homeResetSignal = if (state.screen == Screen.HOME) state.homeResetSignal + 1 else state.homeResetSignal,
+        )
+        showToast("${entry.name} an den Anfang gesetzt")
+    }
+
+    private fun saveInputName(entry: CatalogEntry, newName: String) {
+        catalog.saveInputNames(mapOf(entry.appId to newName))
+        state = state.copy(overlay = Overlay.None)
+        reloadCatalogAsync()
+    }
+
+    private fun handleSystemAction(action: SystemAction) {
+        when (action) {
+            SystemAction.INPUTS -> state = state.copy(overlay = Overlay.Inputs)
+            SystemAction.SEARCH -> openSearch()
+            SystemAction.PROFILES -> openProfileSwitcher()
+            // The settings button opens our settings panel, which links to the TV settings.
+            SystemAction.SETTINGS -> state = state.copy(
+                serviceEnabled = KeyRemapService.isEnabled(this),
+                homeKeyEnabled = prefs.homeKeyEnabled,
+                overlay = Overlay.Settings,
+            )
+            else -> showIfError(googleTv.open(action.featureId))
+        }
+    }
+
+    /** Opens a search result in the chosen app: title link if supported, else the app's search, else the app. */
+    private fun openOffer(title: ContentTitle, offer: ContentOffer) {
+        val viaLink = if (offer.url.isNotEmpty()) googleTv.openLink(offer.appId, offer.url) else "-"
+        if (viaLink.isEmpty()) return
+        if (googleTv.search(offer.appId, title.title).isEmpty()) return
+        showIfError(catalog.launch(offer.appId))
+    }
+
+    /** Opens our search screen; apps with their own search are looked up in the background. */
+    private fun openSearch() {
+        state = state.copy(screen = Screen.HOME, overlay = Overlay.Search, searchHistory = prefs.searchHistory)
+        ioExecutor.execute {
+            val targets = runCatching { googleTv.searchTargets() }.getOrDefault(emptyList())
+            mainHandler.post { state = state.copy(searchTargets = targets) }
+        }
+    }
+
+    private fun openProfileSwitcher() {
+        profileSlice.refreshAsync()
+        state = state.copy(overlay = Overlay.ProfileSwitcher)
+    }
+
+    private fun selectProfile(profile: ProfileUi) {
+        val alreadyActive = profile.account.equals(state.profile.account, ignoreCase = true)
+        state = state.copy(overlay = Overlay.None)
+        if (alreadyActive) return
+        if (profile.account.isNotBlank()) {
+            profileSlice.selectAccount(profile.account)
+            prefs.activeProfile = profile.account
+        }
+        applyProfilePrefs(profile, state.profiles, resetHome = true)
+        showProfileSwitchTransition(profile)
+    }
+
+    private fun showProfileSwitchTransition(profile: ProfileUi) {
+        mainHandler.removeCallbacks(clearSwitchRunnable)
+        state = state.copy(switchingProfile = profile)
+        mainHandler.postDelayed(clearSwitchRunnable, 750L)
+    }
+
+    private fun applyProfilePrefs(active: ProfileUi, list: List<ProfileUi>, resetHome: Boolean = false) {
+        val nextTheme = prefs.themeMode
+        val nextMode = prefs.homeMode
+        val nextPinned = prefs.pinned
+        val nextLastUsed = prefs.lastUsed()
+        applyWindowBackground(nextTheme)
+        state = state.copy(
+            profile = active,
+            profiles = list,
+            themeMode = nextTheme,
+            homeMode = nextMode,
+            pinned = nextPinned,
+            lastUsed = nextLastUsed,
+            movingAppId = null,
+            homeEntries = homeRow(state.allEntries, nextLastUsed),
+            homeResetSignal = if (resetHome) state.homeResetSignal + 1 else state.homeResetSignal,
+        )
+    }
+
+    private fun showIfError(err: String) {
+        if (err.isNotEmpty()) Log.w(Axon.TAG, err)
+    }
+
+    private fun showToast(message: String) {
+        // Toasts are disabled on purpose.
+    }
+
+    private fun registerReceivers() {
+        val switched = IntentFilter(KeyRemapService.ACTION_PROFILE_SWITCHED)
+        ContextCompat.registerReceiver(this, profileSwitchedReceiver, switched, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(
+            this, configReceiver, IntentFilter(ACTION_CONFIG), Manifest.permission.DUMP, null, ContextCompat.RECEIVER_EXPORTED,
+        )
+        val pkgFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        registerReceiver(packagesReceiver, pkgFilter)
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = updateWifi()
+            override fun onLost(network: Network) = updateWifi()
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = updateWifi()
+        }
+        networkCallback = cb
+        try {
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(request, cb)
+        } catch (_: Exception) {}
+    }
+
+    private fun updateWifi() {
+        val connected = currentNetwork()
+        mainHandler.post {
+            if (state.network != connected) {
+                state = state.copy(network = connected)
+            }
+        }
+    }
+
+    /** Active connection; Ethernet wins over Wi-Fi when both are up (that's what Android routes over). */
+    private fun currentNetwork(): NetworkKind {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return NetworkKind.NONE
+        val network = cm.activeNetwork ?: return NetworkKind.NONE
+        val caps = cm.getNetworkCapabilities(network) ?: return NetworkKind.NONE
+        return when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkKind.ETHERNET
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkKind.WIFI
+            else -> NetworkKind.NONE
+        }
+    }
+
+    private fun demoState(s: LauncherState): LauncherState = s.copy(
+        demo = true,
+        // Popular apps first, in a fixed order.
+        homeEntries = s.homeEntries.sortedBy { e -> AppOrder.POPULAR.indexOf(e.appId).let { if (it < 0) AppOrder.POPULAR.size else it } },
+        profile = s.profile.copy(name = "Axon", avatarPath = ""),
+        profiles = s.profiles.map { it.copy(name = "Axon", avatarPath = "") },
+    )
+
+    private fun takeIntent(intent: Intent?) {
+        intent ?: return
+        val raw = getSharedPreferences(Axon.PREFS, MODE_PRIVATE)
+        ProfileSlice.DEBUG = raw.getBoolean(DEBUG, false)
+        demo = raw.getBoolean(DEMO, false)
+    }
+
+    /**
+     * Settings via adb: `adb shell am broadcast -a app.axon.launcher.action.CONFIG` with `--ez debug true`,
+     * `--es config '<json>'`, `--es searchIn <package> --es query <term>`, `--es front <packages>` or
+     * `--ez demo true`. Requires DUMP (adb or root). HomeActivity is exported as HOME, so its own intent
+     * extras could come from any app and aren't used for this.
+     */
+    private val configReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val rawPrefs = getSharedPreferences(Axon.PREFS, MODE_PRIVATE)
+            if (intent.hasExtra(DEBUG)) {
+                rawPrefs.edit().putBoolean(DEBUG, intent.getBooleanExtra(DEBUG, false)).commit()
+                ProfileSlice.DEBUG = rawPrefs.getBoolean(DEBUG, false)
+                KeyRemapService.reload(context)
+            }
+            // Test hook: runs the same in-app search as the search screen.
+            intent.getStringExtra("searchIn")?.let { pkg ->
+                showIfError(googleTv.search(pkg, intent.getStringExtra("query").orEmpty()))
+            }
+            if (intent.hasExtra("demo")) {
+                demo = intent.getBooleanExtra("demo", false)
+                rawPrefs.edit().putBoolean(DEMO, demo).apply()
+            }
+            // Puts these apps at the front of the home row, in this order.
+            intent.getStringExtra("front")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.let { ids ->
+                val now = System.currentTimeMillis()
+                ids.reversed().forEachIndexed { i, id -> prefs.recordLaunch(id, now + i) }
+                state = state.copy(lastUsed = prefs.lastUsed())
+                reloadCatalogAsync()
+            }
+            intent.getStringExtra("config")?.let { json ->
+                try {
+                    val config = AdbSettings.parse(json)
+                    if (config.inputNames.isNotEmpty()) catalog.saveInputNames(config.inputNames)
+                    config.buttons?.let { catalog.saveButtons(it) }
+                    reloadCatalogAsync()
+                } catch (e: Exception) {
+                    Log.w(Axon.TAG, "Ignoring malformed config", e)
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val DEBUG = "debug"
+        private const val DEMO = "demo"
+        const val ACTION_CONFIG = "app.axon.launcher.action.CONFIG"
+        const val OPEN_SEARCH = "openSearch"
+        /** Hide a paused player after this long without playback. */
+        const val MEDIA_IDLE_HIDE_MS = 10 * 60_000L
+    }
+}
