@@ -35,6 +35,9 @@ data class NowPlaying(
     val cast: Boolean get() = appId == "com.google.android.apps.mediashell"
 }
 
+/** State of a manual update check. */
+enum class UpdateCheck { IDLE, CHECKING, FAILED }
+
 /** Network type shown in the top right. */
 enum class NetworkKind { NONE, WIFI, ETHERNET }
 
@@ -83,6 +86,8 @@ data class LauncherState(
     val update: app.axon.launcher.UpdateInfo? = null,
     /** True while an update is downloading. */
     val updating: Boolean = false,
+    /** Result of the last update check started from the settings. */
+    val updateCheck: UpdateCheck = UpdateCheck.IDLE,
     val network: NetworkKind = NetworkKind.NONE,
     val systemActions: List<SystemAction> = emptyList(),
     val screen: Screen = Screen.HOME,
@@ -94,7 +99,7 @@ data class LauncherState(
     /** False while another app is in front, so memory only needed on screen can be freed. */
     val visible: Boolean = true,
     /** By last use, or the user's own order. */
-    val homeMode: app.axon.launcher.HomeMode = app.axon.launcher.HomeMode.RECENT,
+    val homeMode: app.axon.launcher.HomeMode = app.axon.launcher.HomeMode.CLASSIC,
     /** Apps in the classic home row (only used in [HomeMode.CLASSIC]). */
     val pinned: List<String> = emptyList(),
     /** What's playing on the TV, or null. */
