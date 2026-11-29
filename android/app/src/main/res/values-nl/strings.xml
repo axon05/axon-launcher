@@ -112,5 +112,10 @@
     <string name="accent_green">Groen</string>
     <string name="accent_orange">Oranje</string>
     <string name="accent_rose">Roze</string>
+    <string name="opt_hide">App verbergen</string>
+    <string name="opt_unhide">App weer tonen</string>
+    <string name="hidden_apps">Verborgen apps</string>
+    <string name="set_weather">Weer</string>
+    <string name="set_weather_sub">Naast de klok, voor de locatie van je internetverbinding</string>
     <string name="key_service_description">Maakt Axon Launcher het startscherm van Google TV: de Home-knop en het Google TV-startscherm na het inschakelen leiden naar Axon Launcher. Optioneel opent de Assistent-knop de zoekfunctie en openen toegewezen knoppen apps. Alle andere knoppen blijven ongewijzigd. Na een zoekopdracht in Axon typt hij de term in de gekozen app; alleen daarvoor en alleen in die app leest hij kort het scherm. Verder ziet hij alleen welke app vooraan staat. Hij slaat niets op en verstuurt niets.</string>
 </resources>
