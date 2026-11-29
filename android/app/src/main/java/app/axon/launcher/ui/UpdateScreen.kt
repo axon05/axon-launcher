@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -103,17 +104,21 @@ fun UpdateScreen(
         val scheme = MaterialTheme.colorScheme
         val type = MaterialTheme.typography
         val installFocus = remember { FocusRequester() }
-        var installFocused by remember { mutableStateOf(false) }
-        // The window can open over a home screen that still holds focus, and the button isn't laid out in the
-        // first frame: ask again each frame until the button really has focus.
-        LaunchedEffect(Unit) {
-            repeat(30) {
+        var windowFocused by remember { mutableStateOf(false) }
+        // Every time the window opens, focus starts on Update. It can open over a home screen that still holds
+        // focus, and the button isn't laid out in the first frame: ask each frame until something in the window
+        // has focus (keyed on visible, because the content stays composed while it fades out and can reopen).
+        LaunchedEffect(visible) {
+            if (!visible) return@LaunchedEffect
+            windowFocused = false
+            repeat(FOCUS_TRIES) {
                 withFrameNanos { }
-                if (installFocused) return@LaunchedEffect
+                if (windowFocused) return@LaunchedEffect
                 runCatching { installFocus.requestFocus() }
             }
+            if (!windowFocused) android.util.Log.w(app.axon.launcher.Axon.TAG, "Update window: Update button got no focus")
         }
-        Box(Modifier.fillMaxSize().background(scheme.surface)) {
+        Box(Modifier.fillMaxSize().background(scheme.surface).onFocusChanged { windowFocused = it.hasFocus }) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp),
                 horizontalArrangement = Arrangement.spacedBy(48.dp),
@@ -132,7 +137,7 @@ fun UpdateScreen(
                     // "Later" sits above the button, the same size but without a fill (up from Update); it is
                     // gone while downloading. Both keep their full height, the space above gives way instead.
                     if (!updating) LaterText(sounds, onLater, Modifier.requiredHeight(56.dp))
-                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus).onFocusChanged { installFocused = it.hasFocus }.requiredHeight(64.dp))
+                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus).requiredHeight(74.dp))
                 }
                 // Right: the changelog.
                 Changelog(info.notes, Modifier.weight(0.58f).fillMaxHeight())
@@ -196,10 +201,14 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .width(300.dp)
+            .width(310.dp)
+            // Clear focus indicator: an outline around the pill while it has focus.
+            .border(3.dp, if (focused && !updating) scheme.onSurface else Color.Transparent, CircleShape)
+            .padding(5.dp)
             .clip(CircleShape)
             .background(if (updating) scheme.surfaceContainerHighest else scheme.primary)
             .drawBehind { if (updating) drawRect(scheme.primary, size = size.copy(width = size.width * shown)) }
+            .ignoreForeignOkPress()
             .onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 if (ok && e.type == KeyEventType.KeyUp && !updating) { sounds.playSelect(); onInstall() }
@@ -239,6 +248,7 @@ private fun LaterText(sounds: UiSounds, onLater: () -> Unit, modifier: Modifier 
     Box(
         modifier
             .width(300.dp)
+            .ignoreForeignOkPress()
             .onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 if (ok && e.type == KeyEventType.KeyUp) { sounds.playBack(); onLater() }
@@ -326,3 +336,6 @@ private fun boldParts(text: String, strong: Color): androidx.compose.ui.text.Ann
             }
         }
     }
+
+/** Frames to keep asking for focus on the Update button (about a second at 60 Hz). */
+private const val FOCUS_TRIES = 60
