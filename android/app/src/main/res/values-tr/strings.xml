@@ -112,5 +112,10 @@
     <string name="accent_green">Yeşil</string>
     <string name="accent_orange">Turuncu</string>
     <string name="accent_rose">Pembe</string>
+    <string name="opt_hide">Uygulamayı gizle</string>
+    <string name="opt_unhide">Yeniden göster</string>
+    <string name="hidden_apps">Gizli uygulamalar</string>
+    <string name="set_weather">Hava durumu</string>
+    <string name="set_weather_sub">Saatin yanında, internet bağlantınızın konumu için</string>
     <string name="key_service_description">Axon Launcher\'ı Google TV\'nin ana ekranı yapar: Ana ekran tuşu ve açılıştaki Google TV ana ekranı Axon Launcher\'a yönlendirir. İsteğe bağlı olarak Asistan tuşu aramayı açar, atanmış tuşlar uygulamaları açar. Diğer tuşlar değişmez. Axon\'da aramadan sonra terimi seçilen uygulamaya yazar; yalnızca bunun için ve yalnızca o uygulamada ekranı kısaca okur. Bunun dışında yalnızca öndeki uygulamayı görür. Hiçbir şey kaydetmez veya göndermez.</string>
 </resources>
