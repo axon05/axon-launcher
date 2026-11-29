@@ -139,6 +139,7 @@ class HomeActivity : ComponentActivity() {
         state = LauncherState(
             lastUsed = prefs.lastUsed(),
             themeMode = prefs.themeMode,
+            accent = prefs.accent,
             homeMode = prefs.homeMode,
             pinned = prefs.pinned,
             soundsEnabled = prefs.soundsEnabled,
@@ -775,6 +776,7 @@ class HomeActivity : ComponentActivity() {
             profile = active,
             profiles = list,
             themeMode = nextTheme,
+            accent = prefs.accent,
             homeMode = nextMode,
             pinned = nextPinned,
             lastUsed = nextLastUsed,
@@ -881,6 +883,11 @@ class HomeActivity : ComponentActivity() {
         val d = devOverrides
         when (action) {
             "about" -> state = state.copy(overlay = Overlay.About)
+            "cycleAccent" -> {
+                val next = Accent.entries[(state.accent.ordinal + 1) % Accent.entries.size]
+                prefs.accent = next
+                state = state.copy(accent = next)
+            }
             "aboutTap" -> {
                 // Five presses within two seconds unlock the developer menu.
                 val now = android.os.SystemClock.uptimeMillis()
@@ -1001,6 +1008,9 @@ class HomeActivity : ComponentActivity() {
         if (intent.hasExtra("offlineSearch")) {
             devOverrides = devOverrides.copy(offlineSearch = intent.getBooleanExtra("offlineSearch", false))
             ContentSearch.simulateOffline = devOverrides.offlineSearch
+        }
+        intent.getStringExtra("accent")?.let { v ->
+            Accent.entries.firstOrNull { it.name.equals(v, ignoreCase = true) }?.let { prefs.accent = it; state = state.copy(accent = it) }
         }
         intent.getStringExtra("theme")?.let { v ->
             val next = if (v == "light") ThemeMode.LIGHT else ThemeMode.DARK
