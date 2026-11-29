@@ -15,7 +15,7 @@ class ReleaseNotesTest {
             SHA-256: `abc`
         """.trimIndent()
         assertEquals(
-            "# What's new\n• Custom layout is on by default.\n• See the README for details, code too.",
+            "# What's new\n• **Custom layout** is on by default.\n• See the README for details, code too.",
             ReleaseNotes.forTv(md),
         )
     }
