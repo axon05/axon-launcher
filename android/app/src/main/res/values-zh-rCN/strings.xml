@@ -112,5 +112,10 @@
     <string name="accent_green">绿色</string>
     <string name="accent_orange">橙色</string>
     <string name="accent_rose">玫瑰色</string>
+    <string name="opt_hide">隐藏应用</string>
+    <string name="opt_unhide">重新显示</string>
+    <string name="hidden_apps">已隐藏的应用</string>
+    <string name="set_weather">天气</string>
+    <string name="set_weather_sub">显示在时钟旁，按网络连接所在位置</string>
     <string name="key_service_description">让 Axon Launcher 成为 Google TV 的主屏幕：主页键和开机后的 Google TV 主屏幕都会进入 Axon Launcher。可选：Google 助理键打开搜索，已分配的按键打开应用。其他按键不变。在 Axon 中搜索后，它会把搜索词输入所选应用；仅为此并仅在该应用中短暂读取屏幕内容。其余时间只读取前台应用。它不保存也不发送任何内容。</string>
 </resources>
