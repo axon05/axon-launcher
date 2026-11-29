@@ -2,6 +2,11 @@
 
 package app.axon.launcher.ui
 
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import app.axon.launcher.R
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -104,7 +109,50 @@ fun windowBackground(mode: ThemeMode): Int =
         android.graphics.Color.argb((it.alpha * 255).toInt(), (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt())
     }
 
-private val BaseTypography = Typography()
+/** Google Sans Flex (SIL Open Font License 1.1), a variable font: each weight is a setting of the wght axis. */
+@OptIn(ExperimentalTextApi::class)
+private val GoogleSansFlex = FontFamily(
+    listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+        Font(R.font.google_sans_flex, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+    },
+)
+
+/** The same type scale in [family], including the emphasized styles. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun Typography.withFont(family: FontFamily) = Typography(
+    displayLarge = displayLarge.copy(fontFamily = family),
+    displayMedium = displayMedium.copy(fontFamily = family),
+    displaySmall = displaySmall.copy(fontFamily = family),
+    headlineLarge = headlineLarge.copy(fontFamily = family),
+    headlineMedium = headlineMedium.copy(fontFamily = family),
+    headlineSmall = headlineSmall.copy(fontFamily = family),
+    titleLarge = titleLarge.copy(fontFamily = family),
+    titleMedium = titleMedium.copy(fontFamily = family),
+    titleSmall = titleSmall.copy(fontFamily = family),
+    bodyLarge = bodyLarge.copy(fontFamily = family),
+    bodyMedium = bodyMedium.copy(fontFamily = family),
+    bodySmall = bodySmall.copy(fontFamily = family),
+    labelLarge = labelLarge.copy(fontFamily = family),
+    labelMedium = labelMedium.copy(fontFamily = family),
+    labelSmall = labelSmall.copy(fontFamily = family),
+    displayLargeEmphasized = displayLargeEmphasized.copy(fontFamily = family),
+    displayMediumEmphasized = displayMediumEmphasized.copy(fontFamily = family),
+    displaySmallEmphasized = displaySmallEmphasized.copy(fontFamily = family),
+    headlineLargeEmphasized = headlineLargeEmphasized.copy(fontFamily = family),
+    headlineMediumEmphasized = headlineMediumEmphasized.copy(fontFamily = family),
+    headlineSmallEmphasized = headlineSmallEmphasized.copy(fontFamily = family),
+    titleLargeEmphasized = titleLargeEmphasized.copy(fontFamily = family),
+    titleMediumEmphasized = titleMediumEmphasized.copy(fontFamily = family),
+    titleSmallEmphasized = titleSmallEmphasized.copy(fontFamily = family),
+    bodyLargeEmphasized = bodyLargeEmphasized.copy(fontFamily = family),
+    bodyMediumEmphasized = bodyMediumEmphasized.copy(fontFamily = family),
+    bodySmallEmphasized = bodySmallEmphasized.copy(fontFamily = family),
+    labelLargeEmphasized = labelLargeEmphasized.copy(fontFamily = family),
+    labelMediumEmphasized = labelMediumEmphasized.copy(fontFamily = family),
+    labelSmallEmphasized = labelSmallEmphasized.copy(fontFamily = family)
+)
+
+private val BaseTypography = Typography().withFont(GoogleSansFlex)
 
 /** M3 Expressive type scale tuned for TV distance (stronger headings, tabular numbers). */
 private val TvTypography = BaseTypography.copy(
