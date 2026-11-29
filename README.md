@@ -8,6 +8,7 @@
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-C4C3EA?style=flat-square&labelColor=0F1416">
   <img alt="Material 3 Expressive" src="https://img.shields.io/badge/Material%203-Expressive-B3CAD4?style=flat-square&labelColor=0F1416">
   <img alt="16 languages" src="https://img.shields.io/badge/Languages-16-B8EAFF?style=flat-square&labelColor=0F1416">
+  <a href="https://github.com/axon05/axon-launcher/releases/latest"><img alt="Latest release, updates itself" src="https://img.shields.io/github/v/release/axon05/axon-launcher?style=flat-square&label=Updates%20itself&labelColor=0F1416&color=5AD5F9"></a>
   <img alt="MIT license" src="https://img.shields.io/badge/License-MIT-DEE3E6?style=flat-square&labelColor=0F1416">
 </p>
 
@@ -15,6 +16,9 @@
 screen of a well-known game console: one row of large app tiles, round system buttons below, and whatever is playing
 right at the top. It is built natively with Jetpack Compose in Material 3 Expressive, with motion and shapes that
 feel right on a remote.
+
+**Install it once, and it keeps itself up to date:** every new release is offered right on your TV and installs with
+one press. No computer, no ADB, no new download.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/features-dark.svg">
@@ -40,6 +44,9 @@ feel right on a remote.
 
 ## What it does well
 
+- **Updates itself.** Axon checks for new releases in the background and offers each one on the TV. One press
+  downloads and installs it, and the launcher comes straight back afterwards. Android checks every update's signature,
+  and nothing installs without your confirmation.
 - **Instant Home.** The Home button lands on Axon without a flash of the old home screen, and the Google TV
   dashboard is still there when you need it.
 - **One search for everything.** Type or speak, and movies and shows from every streaming service show up with
@@ -80,7 +87,14 @@ Then set it up once:
 
 If anything is missing later, **Settings → Permissions** asks again.
 
-New versions are offered right on the TV; the first update asks once for permission to install apps.
+### Updates
+
+This is the only time you need ADB. From now on, Axon updates itself:
+
+1. When a new release is out, Axon shows **Update available** on the TV (it also stays in **Settings** until
+   installed).
+2. Press **Update**. The first time, Android asks once whether Axon may install apps; allow it.
+3. Confirm Android's install screen. A few seconds later Axon is back, on the new version.
 
 ### Languages
 
