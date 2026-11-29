@@ -2,6 +2,15 @@ package app.axon.launcher
 
 import android.content.Context
 
+/** Accent colour of the interface; each has its own Material 3 colour scheme (ui/AccentSchemes.kt). */
+enum class Accent(@androidx.annotation.StringRes val label: Int) {
+    CYAN(R.string.accent_cyan),
+    VIOLET(R.string.accent_violet),
+    GREEN(R.string.accent_green),
+    ORANGE(R.string.accent_orange),
+    ROSE(R.string.accent_rose),
+}
+
 enum class ThemeMode {
     LIGHT,
     DARK,
@@ -29,6 +38,13 @@ class LauncherPrefs(private val context: Context) {
         val sk = scoped(key)
         return if (prefs.contains(sk)) prefs.getString(sk, default) else prefs.getString(key, default)
     }
+
+    /** Accent colour, per profile. */
+    var accent: Accent
+        get() = Accent.entries.firstOrNull { it.name == readString(KEY_ACCENT, Accent.CYAN.name) } ?: Accent.CYAN
+        set(value) {
+            prefs.edit().putString(scoped(KEY_ACCENT), value.name).apply()
+        }
 
     var themeMode: ThemeMode
         get() = if (readString(KEY_THEME, "dark") == "light") ThemeMode.LIGHT else ThemeMode.DARK
@@ -100,6 +116,7 @@ class LauncherPrefs(private val context: Context) {
     companion object {
         private const val KEY_ACTIVE_PROFILE = "activeProfileAccount"
         private const val KEY_THEME = "themeMode"
+        private const val KEY_ACCENT = "accent"
         private const val KEY_SOUNDS = "soundsEnabled"
         private const val KEY_LAST_USED = "lastUsed"
         private const val KEY_HOME_MODE = "homeMode"
