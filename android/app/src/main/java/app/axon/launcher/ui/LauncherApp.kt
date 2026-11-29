@@ -58,6 +58,7 @@ fun LauncherApp(
     onInstallUpdate: () -> Unit,
     onPostponeUpdate: () -> Unit,
     onCheckUpdate: () -> Unit,
+    onOpenUpdate: () -> Unit,
     onToggleHomeMode: () -> Unit,
     onAddToHome: (CatalogEntry) -> Unit,
     onRemoveFromHome: (CatalogEntry) -> Unit,
@@ -197,9 +198,7 @@ fun LauncherApp(
                 onCheckPermissions = onCheckPermissions,
                 update = state.update,
                 updateCheck = state.updateCheck,
-                updating = state.updating,
-                updateProgress = state.updateProgress,
-                onInstallUpdate = onInstallUpdate,
+                onInstallUpdate = onOpenUpdate,
                 onCheckUpdate = onCheckUpdate,
             )
 
@@ -233,14 +232,20 @@ fun LauncherApp(
                 onVoice = onVoiceSearch,
             )
 
-            val update = state.update
-            if (state.overlay == Overlay.UpdatePrompt && update != null) {
-                UpdateDialog(update, state.updating, state.updateProgress, sounds, onInstall = onInstallUpdate, onLater = onPostponeUpdate)
-            }
-
             if (state.overlay == Overlay.HomeButtonPrompt) {
                 HomeButtonDialog(sounds = sounds, onOpen = { onAnswerHomeButton(true) }, onLater = { onAnswerHomeButton(false) })
             }
+
+            // Fullscreen update window, above everything else.
+            UpdateScreen(
+                visible = state.overlay == Overlay.UpdatePrompt,
+                update = state.update,
+                updating = state.updating,
+                progress = state.updateProgress,
+                sounds = sounds,
+                onInstall = onInstallUpdate,
+                onLater = onPostponeUpdate,
+            )
 
             ProfileSwitchTransition(
                 profile = state.switchingProfile,
