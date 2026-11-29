@@ -1,0 +1,166 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package app.axon.launcher.ui
+
+import app.axon.launcher.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.animation.core.MutableTransitionState
+import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.axon.launcher.AppArt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.util.Date
+
+/** Profile on the left, network and clock on the right. Not focusable; the home screen handles selection. */
+@Composable
+fun TopBar(
+    profile: ProfileUi,
+    appArt: AppArt,
+    network: NetworkKind,
+    avatarSelected: Boolean,
+    pulse: State<Color>,
+    nowPlaying: NowPlaying?,
+    playerSelected: Boolean,
+    /** Search bar takes the player's spot: hide the player immediately, no exit animation. */
+    playerSuppressed: Boolean = false,
+    /** Demo mode: show a fixed time instead of the clock. */
+    demo: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val context = LocalContext.current
+
+    val avatar by produceState(initialValue = null as ImageBitmap?, key1 = profile.avatarPath) {
+        value = if (profile.avatarPath.isNotBlank()) withContext(Dispatchers.IO) { appArt.loadProfileAvatar(profile.avatarPath) } else null
+    }
+
+    var clock by remember { mutableStateOf(DateFormat.getTimeFormat(context).format(Date())) }
+    LaunchedEffect(context) {
+        while (true) {
+            clock = DateFormat.getTimeFormat(context).format(Date())
+            delay((60_000L - System.currentTimeMillis() % 60_000L).coerceIn(1_000L, 60_000L))
+        }
+    }
+
+    val avatarP = selectionProgress(avatarSelected)
+
+    Box(modifier = modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 18.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Round profile picture; when selected, a shape morph (circle -> "sunny") appears behind it.
+            Box(
+                modifier = Modifier
+                    .size(60.dp)
+                    .morphBackground(avatarP, rest = Color.Transparent, selectedFill = scheme.primaryContainer, outline = pulse, selectedShape = MaterialShapes.Sunny),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bmp = avatar
+                Box(Modifier.size(48.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+                    if (bmp != null) {
+                        Image(bitmap = bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Box(Modifier.fillMaxSize().background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = profile.name.trim().firstOrNull()?.uppercase() ?: "P",
+                                style = type.titleMedium,
+                                color = scheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = profile.name.ifBlank { stringResource(R.string.profile) },
+                style = type.titleMedium,
+                color = if (avatarSelected) scheme.primary else scheme.onSurface,
+            )
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Icon(
+                imageVector = when (network) {
+                    NetworkKind.ETHERNET -> Icons.Rounded.Lan
+                    NetworkKind.WIFI -> Icons.Rounded.Wifi
+                    NetworkKind.NONE -> Icons.Rounded.WifiOff
+                },
+                contentDescription = when (network) {
+                    NetworkKind.ETHERNET -> stringResource(R.string.net_ethernet)
+                    NetworkKind.WIFI -> stringResource(R.string.net_wifi)
+                    NetworkKind.NONE -> stringResource(R.string.net_none)
+                },
+                tint = if (network != NetworkKind.NONE) scheme.onSurface else scheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+            val demoTime = remember(demo) {
+                if (demo) DateFormat.getTimeFormat(context).format(java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 16); set(java.util.Calendar.MINUTE, 20) }.time) else null
+            }
+            Text(text = demoTime ?: clock, style = type.titleLarge, color = scheme.onSurface)
+        }
+    }
+    // The player sits in the middle of the top bar while something plays.
+    val motion = MaterialTheme.motionScheme
+    val lastNowPlaying = remember { mutableStateOf<NowPlaying?>(null) }
+    if (nowPlaying != null) lastNowPlaying.value = nowPlaying
+    // New state each time the search opens or closes: hidden immediately while searching, animated back after.
+    val playerState = remember(playerSuppressed) { MutableTransitionState(false) }
+    playerState.targetState = nowPlaying != null && !playerSuppressed
+    if (!playerSuppressed) AnimatedVisibility(
+        visibleState = playerState,
+        enter = scaleIn(motion.defaultSpatialSpec(), initialScale = 0.88f) + fadeIn(motion.defaultEffectsSpec()),
+        exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.92f) + fadeOut(motion.fastEffectsSpec()),
+        modifier = Modifier.align(Alignment.Center),
+    ) {
+        lastNowPlaying.value?.let { np ->
+            NowPlayingCard(np, appArt, playerSelected)
+        }
+    }
+    }
+}
