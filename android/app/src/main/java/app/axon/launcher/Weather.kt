@@ -8,7 +8,10 @@ import java.net.URL
 import java.util.Locale
 
 /** What the top bar shows: rounded temperature in the TV's unit and the kind of weather. */
-data class WeatherNow(val degrees: Int, val kind: WeatherKind, val day: Boolean)
+data class WeatherNow(val degrees: Int, val kind: WeatherKind, val day: Boolean, val fahrenheit: Boolean = false) {
+    /** "21°C" or "70°F", depending on the TV's region. */
+    val label: String get() = "$degrees${if (fahrenheit) "°F" else "°C"}"
+}
 
 enum class WeatherKind { CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, DRIZZLE, RAIN, SNOW, THUNDER }
 
@@ -53,11 +56,14 @@ class Weather(context: Context) {
             val (lat, lon) = location(now)
             val json = JSONObject(get("$FORECAST?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day").decodeToString())
             val current = json.getJSONObject("current")
-            val fahrenheit = WeatherCodes.usesFahrenheit(Locale.getDefault().country)
+            // The TV's region (system setting), not the launcher's own language, decides the unit.
+            val region = android.content.res.Resources.getSystem().configuration.locales[0].country
+            val fahrenheit = WeatherCodes.usesFahrenheit(region)
             WeatherNow(
                 degrees = WeatherCodes.degrees(current.getDouble("temperature_2m"), fahrenheit),
                 kind = WeatherCodes.kind(current.getInt("weather_code")),
                 day = current.optInt("is_day", 1) == 1,
+                fahrenheit = fahrenheit,
             ).also { last = it; lastAt = now }
         } catch (e: Exception) {
             Log.w(Axon.TAG, "Weather: lookup failed (${e.message})")
