@@ -106,5 +106,11 @@
     <string name="about_source">原始碼</string>
     <string name="about_licenses">授權</string>
     <string name="about_data">電影和影集資料</string>
+    <string name="accent_title">強調色</string>
+    <string name="accent_cyan">青色</string>
+    <string name="accent_violet">紫色</string>
+    <string name="accent_green">綠色</string>
+    <string name="accent_orange">橘色</string>
+    <string name="accent_rose">玫瑰色</string>
     <string name="key_service_description">讓 Axon Launcher 成為 Google TV 的主畫面：主畫面鍵和開機後的 Google TV 主畫面都會進入 Axon Launcher。可選擇讓 Google 助理鍵開啟搜尋，已指派的按鍵開啟應用程式。其他按鍵維持不變。在 Axon 中搜尋後，它會將字詞輸入所選應用程式；僅為此目的並僅在該應用程式中短暫讀取畫面。其餘時間只讀取前景應用程式。它不會儲存或傳送任何內容。</string>
 </resources>
