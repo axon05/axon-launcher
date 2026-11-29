@@ -100,5 +100,11 @@
     <string name="update_checking">Wird geprüft …</string>
     <string name="update_check_failed">GitHub ist gerade nicht erreichbar</string>
     <string name="update_whats_new">Was ist neu</string>
+    <string name="about_title">Über Axon Launcher</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_made_by">Entwickelt von</string>
+    <string name="about_source">Quellcode</string>
+    <string name="about_licenses">Lizenzen</string>
+    <string name="about_data">Film- und Seriendaten</string>
     <string name="key_service_description">Macht Axon Launcher zur Startseite von Google TV: Die Home-Taste und die Google-TV-Startseite nach dem Einschalten führen zu Axon Launcher. Optional öffnet die Assistant-Taste die Suche, und zugewiesene Fernbedienungstasten öffnen Apps. Alle anderen Tasten bleiben unverändert. Nach einer Suche in Axon tippt er den Suchbegriff in die gewählte App ein; nur dafür und nur in dieser App liest er kurz den Bildschirminhalt. Sonst liest er nur, welche App gerade vorne ist. Er speichert oder sendet nichts.</string>
 </resources>
