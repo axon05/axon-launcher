@@ -53,6 +53,12 @@ class HomeActivity : ComponentActivity() {
     private val updater by lazy { Updater(this) }
     private val weather by lazy { Weather(this) }
     private val weatherTick = Runnable { refreshWeather() }
+    private val updateTick: Runnable = object : Runnable {
+        override fun run() {
+            checkForUpdate(Updater.CHECK_EVERY_MS)
+            mainHandler.postDelayed(this, Updater.CHECK_EVERY_MS)
+        }
+    }
     /** Waiting for the user to allow installing apps; the update continues when the launcher shows again. */
     private var installAfterPermission = false
     private val ioExecutor = Executors.newSingleThreadExecutor { r ->
@@ -353,6 +359,7 @@ class HomeActivity : ComponentActivity() {
     override fun onStop() {
         state = state.copy(visible = false)
         mainHandler.removeCallbacks(weatherTick)
+        mainHandler.removeCallbacks(updateTick)
         batteries.stop()
         super.onStop()
     }
@@ -360,7 +367,10 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        checkForUpdate()
+        // Every start and every return to the launcher asks GitHub (at most once a minute), then every five minutes.
+        checkForUpdate(Updater.ON_RETURN_MS)
+        mainHandler.removeCallbacks(updateTick)
+        mainHandler.postDelayed(updateTick, Updater.CHECK_EVERY_MS)
         if (installAfterPermission && updater.canInstall()) { installAfterPermission = false; installUpdate() }
         // Ask for missing permissions once the home screen is visible (rejections are remembered).
         mainHandler.postDelayed({ continuePermissionFlow() }, 900L)
