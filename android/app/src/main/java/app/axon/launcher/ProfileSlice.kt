@@ -112,18 +112,15 @@ class ProfileSlice(private val context: Context) {
         val allEntries = accounts.entries.map { (mail, acc) ->
             val n = acc.name.takeIf { it.isNotEmpty() } ?: firstName(mail).orEmpty()
             val isGoogleActive = mail.equals(active, ignoreCase = true)
-            // The "general" slice adds a blue checkmark to the active account's icon. Try its detail slice first
-            // and prefer a cached clean avatar.
-            val cleanDetailIcon = if (isGoogleActive) {
-                detailAvatar(mail) ?: ACTIVE_PATHS.firstNotNullOfOrNull { p -> bind(p)?.let { firstImage(it) } }
-            } else null
-            val av = when {
-                cleanDetailIcon != null -> save(cleanDetailIcon, mail, clean = true)
-                !isGoogleActive && acc.icon != null -> save(acc.icon, mail, clean = true)
-                cleanAvatarPath(mail) != null -> cleanAvatarPath(mail)!!
-                acc.icon != null -> save(acc.icon, mail, clean = false)
-                else -> avatars[mail].orEmpty()
-            }
+            // Google adds a blue checkmark to the active account's picture. Every source is checked for it: the
+            // first one without it becomes the clean picture. Otherwise the clean picture saved while the account
+            // was inactive is used, and only as a last resort the badged one is zoomed until the mark is gone.
+            val sources = listOfNotNull(
+                if (isGoogleActive) detailAvatar(mail) else null,
+                if (isGoogleActive) ACTIVE_PATHS.firstNotNullOfOrNull { p -> bind(p)?.let { firstImage(it) } } else null,
+                acc.icon,
+            )
+            val av = cleanAvatar(sources, mail) ?: cleanAvatarPath(mail) ?: sources.firstOrNull()?.let { saveWithoutBadge(it, mail) } ?: avatars[mail].orEmpty()
             ProfileEntry(account = mail, name = n, avatar = av)
         }
 
@@ -224,38 +221,56 @@ class ProfileSlice(private val context: Context) {
     }
 
     private fun cleanAvatarFile(email: String): File =
-        File(File(context.filesDir, "icons").apply { mkdirs() }, "profile-clean-${Integer.toHexString(email.hashCode())}.png")
+        File(File(context.filesDir, "icons").apply { mkdirs() }, "profile-clean-v2-${Integer.toHexString(email.hashCode())}.png")
 
     private fun cleanAvatarPath(email: String): String? {
         val file = cleanAvatarFile(email)
         return if (file.isFile) "/icons/${file.name}?v=${file.lastModified()}" else null
     }
 
-    /** Saves the account picture to /icons/profile[-clean]-<account>.png and returns its versioned path. */
-    private fun save(icon: IconCompat, email: String, clean: Boolean = false): String {
-        val drawable = icon.loadDrawable(context) ?: return avatars[email].orEmpty()
-        val raw = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, 192, 192); drawable.draw(Canvas(raw))
-        // If Google drew the checkmark into the bottom-right corner, zoom in slightly (~1.22x) so it falls
-        // outside the circular avatar.
-        val badged = !clean && hasBottomRightBadge(raw)
-        val bitmap = if (badged) {
-            val inset = 22
-            val cropped = Bitmap.createBitmap(raw, inset, inset, 192 - inset * 2, 192 - inset * 2)
-            raw.recycle()
-            val scaled = Bitmap.createScaledBitmap(cropped, 192, 192, true)
+    /** Draws [icon] into a 192x192 bitmap, or null if it can't be loaded. */
+    private fun render(icon: IconCompat): Bitmap? {
+        val drawable = icon.loadDrawable(context) ?: return null
+        val bmp = Bitmap.createBitmap(AVATAR_PX, AVATAR_PX, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, AVATAR_PX, AVATAR_PX)
+        drawable.draw(Canvas(bmp))
+        return bmp
+    }
+
+    /** Saves the first source without Google's checkmark as the account's clean picture; null if all have it. */
+    private fun cleanAvatar(sources: List<IconCompat>, email: String): String? {
+        for (icon in sources) {
+            val bmp = render(icon) ?: continue
+            if (!hasBottomRightBadge(bmp)) return store(bmp, cleanAvatarFile(email), email)
+            bmp.recycle()
+        }
+        return null
+    }
+
+    /**
+     * Last resort for a picture with the checkmark: zoom into the centre step by step until the mark is no longer
+     * detected (it sits on the circle's edge, so a slight zoom moves it out of the round avatar).
+     */
+    private fun saveWithoutBadge(icon: IconCompat, email: String): String {
+        val raw = render(icon) ?: return avatars[email].orEmpty()
+        var result = raw
+        for (inset in BADGE_INSETS) {
+            val cropped = Bitmap.createBitmap(raw, inset, inset, AVATAR_PX - inset * 2, AVATAR_PX - inset * 2)
+            val scaled = Bitmap.createScaledBitmap(cropped, AVATAR_PX, AVATAR_PX, true)
             if (scaled !== cropped) cropped.recycle()
-            scaled
-        } else {
-            raw
+            if (result !== raw) result.recycle()
+            result = scaled
+            if (!hasBottomRightBadge(result)) break
         }
-        var sig = if (badged) 31 else 17
+        if (result !== raw) raw.recycle()
+        val file = File(File(context.filesDir, "icons").apply { mkdirs() }, "profile-noc-${Integer.toHexString(email.hashCode())}.png")
+        return store(result, file, email)
+    }
+
+    /** Writes [bitmap] to [file] (when it changed) and returns its path with a content version for caches. */
+    private fun store(bitmap: Bitmap, file: File, email: String): String {
+        var sig = 17
         for (y in 1..3) for (x in 1..3) sig = sig * 31 + bitmap.getPixel(x * 48, y * 48)
-        val file = if (!badged) {
-            cleanAvatarFile(email)
-        } else {
-            File(File(context.filesDir, "icons").apply { mkdirs() }, "profile-noc-${Integer.toHexString(email.hashCode())}.png")
-        }
         val path = "/icons/${file.name}?v=${Integer.toHexString(sig)}"
         if (avatars[email] != path || !file.isFile) {
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -335,6 +350,9 @@ class ProfileSlice(private val context: Context) {
     }
 
     companion object {
+        private const val AVATAR_PX = 192
+        /** Zoom steps for removing the checkmark: pixels cut from each side of the 192 px picture. */
+        private val BADGE_INSETS = intArrayOf(20, 26, 32, 38, 44)
         private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
         const val AUTHORITY = "com.google.android.apps.tv.launcherx.sliceprovider"
         /** Settings → Accounts & profiles: every account on the TV with its name and picture. */
