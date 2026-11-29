@@ -164,11 +164,23 @@ private val TvTypography = BaseTypography.copy(
     labelLarge = BaseTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
 )
 
+/** The colour scheme for a theme mode and accent colour. */
+internal fun colorScheme(mode: ThemeMode, accent: app.axon.launcher.Accent): ColorScheme {
+    val dark = mode == ThemeMode.DARK
+    return when (accent) {
+        app.axon.launcher.Accent.CYAN -> if (dark) DarkScheme else LightScheme
+        app.axon.launcher.Accent.VIOLET -> if (dark) VioletDark else VioletLight
+        app.axon.launcher.Accent.GREEN -> if (dark) GreenDark else GreenLight
+        app.axon.launcher.Accent.ORANGE -> if (dark) OrangeDark else OrangeLight
+        app.axon.launcher.Accent.ROSE -> if (dark) RoseDark else RoseLight
+    }
+}
+
 /** The app theme: M3 colours, type and shapes, and expressive motion. */
 @Composable
-fun LauncherTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+fun LauncherTheme(mode: ThemeMode, accent: app.axon.launcher.Accent = app.axon.launcher.Accent.CYAN, content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
-        colorScheme = if (mode == ThemeMode.DARK) DarkScheme else LightScheme,
+        colorScheme = colorScheme(mode, accent),
         motionScheme = MotionScheme.expressive(),
         shapes = Shapes(),
         typography = TvTypography,
