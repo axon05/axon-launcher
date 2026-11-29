@@ -99,5 +99,6 @@
     <string name="update_version">版本 %1$s</string>
     <string name="update_checking">正在检查 …</string>
     <string name="update_check_failed">暂时无法连接 GitHub</string>
+    <string name="update_whats_new">新功能</string>
     <string name="key_service_description">让 Axon Launcher 成为 Google TV 的主屏幕：主页键和开机后的 Google TV 主屏幕都会进入 Axon Launcher。可选：Google 助理键打开搜索，已分配的按键打开应用。其他按键不变。在 Axon 中搜索后，它会把搜索词输入所选应用；仅为此并仅在该应用中短暂读取屏幕内容。其余时间只读取前台应用。它不保存也不发送任何内容。</string>
 </resources>
