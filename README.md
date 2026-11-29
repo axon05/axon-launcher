@@ -54,7 +54,8 @@ one press. No computer, no ADB, no new download.
   press away.
 - **Now playing.** Music and video from any app appear at the top with cover art and live progress, one step away
   from the app that plays them.
-- **Your home row, your way.** Apps sort themselves by use, or switch to a custom layout and arrange them yourself.
+- **Your home row, your way.** The row starts with popular apps and stays exactly as you arrange it: move, add or
+  remove apps from their options. Prefer it automatic? Turn off **Custom layout** and apps sort themselves by use.
   All apps are one tile away, sorted by name or by last use.
 - **Google TV stays close.** Profiles, accounts, TV settings, inputs and accessories are all reachable from the
   round buttons.
@@ -91,8 +92,8 @@ If anything is missing later, **Settings → Permissions** asks again.
 
 This is the only time you need ADB. From now on, Axon updates itself:
 
-1. When a new release is out, Axon shows **Update available** on the TV (it also stays in **Settings** until
-   installed).
+1. When a new release is out, Axon shows **Update available** on the TV. You can also check any time with
+   **Settings → Check for updates**.
 2. Press **Update**. The first time, Android asks once whether Axon may install apps; allow it.
 3. Confirm Android's install screen. A few seconds later Axon is back, on the new version.
 
