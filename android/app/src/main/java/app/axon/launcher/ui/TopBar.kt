@@ -103,18 +103,22 @@ fun TopBar(
                 contentAlignment = Alignment.Center,
             ) {
                 val bmp = avatar
-                Box(Modifier.size(48.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-                    if (bmp != null) {
-                        Image(bitmap = bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else {
-                        Box(Modifier.fillMaxSize().background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = profile.name.trim().firstOrNull()?.uppercase() ?: "P",
-                                style = type.titleMedium,
-                                color = scheme.onPrimaryContainer,
-                            )
+                Box(Modifier.size(48.dp)) {
+                    Box(Modifier.fillMaxSize().clip(CircleShape), contentAlignment = Alignment.Center) {
+                        if (bmp != null) {
+                            Image(bitmap = bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Box(Modifier.fillMaxSize().background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = profile.name.trim().firstOrNull()?.uppercase() ?: "P",
+                                    style = type.titleMedium,
+                                    color = scheme.onPrimaryContainer,
+                                )
+                            }
                         }
                     }
+                    // The top bar always shows the active profile.
+                    if (bmp != null) ActiveProfileBadge(48.dp, Modifier.align(Alignment.BottomEnd))
                 }
             }
             Text(
@@ -168,5 +172,33 @@ fun TopBar(
             NowPlayingCard(np, appArt, playerSelected)
         }
     }
+    }
+}
+
+/**
+ * Axon's own mark for the active profile: an accent-coloured disc with a check, ringed in the background colour.
+ * It sits where Google draws its blue checkmark into the active account's picture and covers it completely.
+ */
+@Composable
+internal fun ActiveProfileBadge(avatarSize: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val size = avatarSize * 0.44f
+    Box(
+        modifier
+            .offset(x = avatarSize * 0.04f, y = avatarSize * 0.02f)
+            .size(size)
+            .clip(CircleShape)
+            .background(scheme.background)
+            .padding(size * 0.1f)
+            .clip(CircleShape)
+            .background(scheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            androidx.compose.material.icons.Icons.Rounded.Check,
+            contentDescription = null,
+            tint = scheme.onPrimary,
+            modifier = Modifier.size(size * 0.62f),
+        )
     }
 }
