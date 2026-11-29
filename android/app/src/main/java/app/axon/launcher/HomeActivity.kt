@@ -51,6 +51,8 @@ class HomeActivity : ComponentActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val contentSearch by lazy { ContentSearch(this) }
     private val updater by lazy { Updater(this) }
+    private val weather by lazy { Weather(this) }
+    private val weatherTick = Runnable { refreshWeather() }
     /** Waiting for the user to allow installing apps; the update continues when the launcher shows again. */
     private var installAfterPermission = false
     private val ioExecutor = Executors.newSingleThreadExecutor { r ->
@@ -142,7 +144,9 @@ class HomeActivity : ComponentActivity() {
             accent = prefs.accent,
             homeMode = prefs.homeMode,
             pinned = prefs.pinned,
+            hidden = prefs.hidden,
             soundsEnabled = prefs.soundsEnabled,
+            weatherEnabled = prefs.weatherEnabled,
             homeKeyEnabled = prefs.homeKeyEnabled,
             serviceEnabled = KeyRemapService.isEnabled(this),
             network = currentNetwork(),
@@ -188,6 +192,7 @@ class HomeActivity : ComponentActivity() {
                     showIfError(catalog.uninstall(entry.appId))
                 },
                 onStartRenameInput = { entry -> state = state.copy(overlay = Overlay.RenameInput(entry)) },
+                onToggleHidden = ::toggleHidden,
                 onSaveInputName = ::saveInputName,
                 onOpenAllApps = { state = state.copy(screen = Screen.ALL_APPS, overlay = Overlay.None) },
                 onBackToHome = { state = state.copy(screen = Screen.HOME, overlay = Overlay.None) },
@@ -225,6 +230,12 @@ class HomeActivity : ComponentActivity() {
                     prefs.themeMode = next
                     applyWindowBackground(next)
                     state = state.copy(themeMode = next)
+                },
+                onToggleWeather = {
+                    val next = !state.weatherEnabled
+                    prefs.weatherEnabled = next
+                    state = state.copy(weatherEnabled = next, weather = if (next) state.weather else null)
+                    refreshWeather()
                 },
                 onToggleSounds = {
                     val next = !state.soundsEnabled
@@ -341,6 +352,7 @@ class HomeActivity : ComponentActivity() {
     /** Another app is in front: release the all apps screen (rebuilt when the launcher comes back). */
     override fun onStop() {
         state = state.copy(visible = false)
+        mainHandler.removeCallbacks(weatherTick)
         batteries.stop()
         super.onStop()
     }
@@ -356,6 +368,7 @@ class HomeActivity : ComponentActivity() {
         MediaBridge.ensureListener(this)
         profileSlice.refreshAsync()
         MediaBridge.refreshSessions()
+        refreshWeather()
         refreshNowPlaying()
         state = state.copy(
             serviceEnabled = KeyRemapService.isEnabled(this),
@@ -421,6 +434,7 @@ class HomeActivity : ComponentActivity() {
                     allEntries = entries,
                     homeEntries = homeEntries,
                     pinned = prefs.pinned,
+                    hidden = prefs.hidden,
                     inputs = inputs,
                     lastUsed = lastUsed,
                     systemActions = actions,
@@ -532,7 +546,9 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** Home row for the current mode: by last use or the classic list. */
-    private fun homeRow(all: List<CatalogEntry>, lastUsed: Map<String, Long>): List<CatalogEntry> {
+    private fun homeRow(everything: List<CatalogEntry>, lastUsed: Map<String, Long>): List<CatalogEntry> {
+        // Hidden apps never appear on the home row.
+        val all = AppOrder.withoutHidden(everything, prefs.hidden)
         if (prefs.homeMode != HomeMode.CLASSIC) return AppOrder.homeEntries(all, lastUsed)
         // First start in custom layout: begin with the automatic order (popular apps first) instead of an empty row.
         if (!prefs.pinnedInitialised && all.isNotEmpty()) prefs.pinned = AppOrder.homeEntries(all, lastUsed).map { it.appId }
@@ -562,6 +578,19 @@ class HomeActivity : ComponentActivity() {
         state = state.copy(overlay = Overlay.None)
         applyPinned(AppOrder.pin(prefs.pinned, entry.appId))
         showToast("${entry.name} zur Startseite hinzugefügt")
+    }
+
+    /** Hides an app (it also leaves the home row) or shows it again. */
+    private fun toggleHidden(entry: CatalogEntry) {
+        val hidden = AppOrder.toggleHidden(prefs.hidden, entry.appId)
+        prefs.hidden = hidden
+        if (entry.appId in hidden) prefs.pinned = AppOrder.unpin(prefs.pinned, entry.appId)
+        state = state.copy(
+            overlay = Overlay.None,
+            hidden = hidden,
+            pinned = prefs.pinned,
+            homeEntries = homeRow(state.allEntries, state.lastUsed),
+        )
     }
 
     private fun removeFromHome(entry: CatalogEntry) {
@@ -831,8 +860,52 @@ class HomeActivity : ComponentActivity() {
         mainHandler.post {
             if (state.network != connected) {
                 state = state.copy(network = connected)
+                // Another network can mean another place: find the location again.
+                weather.forget()
+                refreshWeather()
             }
         }
+    }
+
+    /** Where backups go: /sdcard/Android/data/app.axon.launcher/files/axon-backup.json (adb pull / push). */
+    private fun backupFile() = java.io.File(getExternalFilesDir(null) ?: filesDir, "axon-backup.json")
+
+    private fun exportBackup() {
+        val json = Backup.export(getSharedPreferences(Axon.PREFS, MODE_PRIVATE).all, BuildConfig.VERSION_NAME)
+        val file = backupFile()
+        runCatching { file.writeText(json) }
+            .onSuccess { Log.i(Axon.TAG, "Backup: written to ${file.path}") }
+            .onFailure { Log.w(Axon.TAG, "Backup: could not write ${file.path}", it) }
+        json.lines().forEach { Log.i(Axon.TAG, "Backup: $it") }
+    }
+
+    private fun importBackup(json: String?) {
+        val settings = try {
+            Backup.read(json ?: error("no backup file at ${backupFile().path}"))
+        } catch (e: Exception) {
+            Log.w(Axon.TAG, "Backup: not restored (${e.message})"); return
+        }
+        val edit = getSharedPreferences(Axon.PREFS, MODE_PRIVATE).edit()
+        for ((key, value) in settings) when (value) {
+            is Boolean -> edit.putBoolean(key, value)
+            is String -> edit.putString(key, value)
+        }
+        edit.commit()
+        Log.i(Axon.TAG, "Backup: restored ${settings.size} settings")
+        KeyRemapService.reload(this)
+        // Start over with the restored settings (state, theme, home row).
+        recreate()
+    }
+
+    /** Weather for the top bar; again every 30 minutes while the launcher is visible. */
+    private fun refreshWeather() {
+        mainHandler.removeCallbacks(weatherTick)
+        if (!state.weatherEnabled) return
+        ioExecutor.execute {
+            val now = weather.current()
+            mainHandler.post { if (state.weatherEnabled) state = state.copy(weather = now) }
+        }
+        if (state.visible) mainHandler.postDelayed(weatherTick, Weather.REFRESH_MS)
     }
 
     /** Active connection; Ethernet wins over Wi-Fi when both are up (that's what Android routes over). */
@@ -1043,6 +1116,7 @@ class HomeActivity : ComponentActivity() {
         intent ?: return
         val raw = getSharedPreferences(Axon.PREFS, MODE_PRIVATE)
         ProfileSlice.DEBUG = raw.getBoolean(DEBUG, false)
+        Weather.DEBUG = ProfileSlice.DEBUG
         demo = raw.getBoolean(DEMO, false)
         developer = raw.getBoolean(DEVELOPER, false)
     }
@@ -1059,6 +1133,7 @@ class HomeActivity : ComponentActivity() {
             if (intent.hasExtra(DEBUG)) {
                 rawPrefs.edit().putBoolean(DEBUG, intent.getBooleanExtra(DEBUG, false)).commit()
                 ProfileSlice.DEBUG = rawPrefs.getBoolean(DEBUG, false)
+                Weather.DEBUG = ProfileSlice.DEBUG
                 KeyRemapService.reload(context)
             }
             // Test hook: runs the same in-app search as the search screen.
@@ -1076,6 +1151,11 @@ class HomeActivity : ComponentActivity() {
                 state = state.copy(lastUsed = prefs.lastUsed())
                 reloadCatalogAsync()
             }
+            // Backup: `--ez exportConfig true` writes the settings to backupFile() and the log; `--ez importConfig true`
+            // restores them from that file, `--es importJson '<json>'` from the text itself.
+            if (intent.getBooleanExtra("exportConfig", false)) exportBackup()
+            if (intent.getBooleanExtra("importConfig", false)) importBackup(runCatching { backupFile().readText() }.getOrNull())
+            intent.getStringExtra("importJson")?.let { importBackup(it) }
             intent.getStringExtra("config")?.let { json ->
                 try {
                     val config = AdbSettings.parse(json)
