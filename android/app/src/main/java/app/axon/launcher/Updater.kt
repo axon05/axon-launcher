@@ -41,13 +41,18 @@ object Versions {
 class Updater(private val context: Context) {
     private val prefs = context.getSharedPreferences(Axon.PREFS, Context.MODE_PRIVATE)
 
+    /** True when the last request to GitHub failed. */
+    @Volatile var lastCheckFailed = false
+        private set
+
     /** The latest release if it's newer than this build. Asks GitHub at most every [maxAgeMs], otherwise uses the last answer. */
     fun check(maxAgeMs: Long = CHECK_EVERY_MS): UpdateInfo? {
         val now = System.currentTimeMillis()
         if (now - prefs.getLong(LAST_CHECK, 0L) < maxAgeMs) return cached()
         prefs.edit().putLong(LAST_CHECK, now).apply()
         val release = runCatching { JSONObject(get(LATEST_RELEASE).decodeToString()) }
-            .getOrElse { Log.w(Axon.TAG, "Update check failed", it); return cached() }
+            .getOrElse { Log.w(Axon.TAG, "Update check failed", it); lastCheckFailed = true; return cached() }
+        lastCheckFailed = false
         val version = release.optString("tag_name").removePrefix("v")
         val assets = release.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
