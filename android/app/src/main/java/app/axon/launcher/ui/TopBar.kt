@@ -25,6 +25,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.Thunderstorm
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.Dehaze
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.FilterDrama
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -68,6 +77,8 @@ fun TopBar(
     playerSuppressed: Boolean = false,
     /** Fixed time "HH:mm" instead of the clock (demo view and developer tools), or null. */
     fixedTime: String? = null,
+    /** Weather next to the clock, or null to leave it out. */
+    weather: app.axon.launcher.WeatherNow? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -152,6 +163,12 @@ fun TopBar(
                     )
                 }
             }
+            if (weather != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(weatherIcon(weather), contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+                    Text(text = "${weather.degrees}°", style = type.titleLarge, color = scheme.onSurface)
+                }
+            }
             Text(text = demoTime ?: clock, style = type.titleLarge, color = scheme.onSurface)
         }
     }
@@ -201,4 +218,16 @@ internal fun ActiveProfileBadge(avatarSize: androidx.compose.ui.unit.Dp, modifie
             modifier = Modifier.size(size * 0.62f),
         )
     }
+}
+
+/** Material Symbols for the kinds of weather (clear sky has a night version). */
+private fun weatherIcon(w: app.axon.launcher.WeatherNow): androidx.compose.ui.graphics.vector.ImageVector = when (w.kind) {
+    app.axon.launcher.WeatherKind.CLEAR -> if (w.day) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay
+    app.axon.launcher.WeatherKind.PARTLY_CLOUDY -> if (w.day) Icons.Rounded.FilterDrama else Icons.Rounded.Cloud
+    app.axon.launcher.WeatherKind.CLOUDY -> Icons.Rounded.Cloud
+    app.axon.launcher.WeatherKind.FOG -> Icons.Rounded.Dehaze
+    app.axon.launcher.WeatherKind.DRIZZLE -> Icons.Rounded.Grain
+    app.axon.launcher.WeatherKind.RAIN -> Icons.Rounded.WaterDrop
+    app.axon.launcher.WeatherKind.SNOW -> Icons.Rounded.AcUnit
+    app.axon.launcher.WeatherKind.THUNDER -> Icons.Rounded.Thunderstorm
 }
