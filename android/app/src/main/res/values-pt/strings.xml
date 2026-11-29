@@ -99,5 +99,6 @@
     <string name="update_version">Versão %1$s</string>
     <string name="update_checking">Verificando …</string>
     <string name="update_check_failed">Não foi possível acessar o GitHub agora</string>
+    <string name="update_whats_new">O que há de novo</string>
     <string name="key_service_description">Torna o Axon Launcher a tela inicial do Google TV: o botão Início e o início do Google TV ao ligar levam ao Axon Launcher. Opcionalmente, o botão do Assistente abre a pesquisa e os botões atribuídos abrem apps. Os demais botões não mudam. Após uma pesquisa no Axon, ele digita o termo no app escolhido; só para isso e só nesse app ele lê a tela rapidamente. Fora isso, só vê qual app está à frente. Não salva nem envia nada.</string>
 </resources>
