@@ -48,6 +48,9 @@ class HomeActivity : ComponentActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val contentSearch by lazy { ContentSearch(this) }
+    private val updater by lazy { Updater(this) }
+    /** Waiting for the user to allow installing apps; the update continues when the launcher shows again. */
+    private var installAfterPermission = false
     private val ioExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "launcher-io").apply { isDaemon = true }
     }
@@ -244,6 +247,8 @@ class HomeActivity : ComponentActivity() {
                 onMoveBy = ::moveBy,
                 onFinishMoving = ::finishMoving,
                 onCheckPermissions = ::recheckPermissions,
+                onInstallUpdate = ::installUpdate,
+                onPostponeUpdate = ::postponeUpdate,
                 onOpenPreviousLauncher = {
                     state = state.copy(overlay = Overlay.None)
                     showIfError(catalog.openPreviousLauncher())
@@ -337,6 +342,8 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        checkForUpdate()
+        if (installAfterPermission && updater.canInstall()) { installAfterPermission = false; installUpdate() }
         // Ask for missing permissions once the home screen is visible (rejections are remembered).
         mainHandler.postDelayed({ continuePermissionFlow() }, 900L)
         KeyRemapService.ensureBound(this)
@@ -588,13 +595,57 @@ class HomeActivity : ComponentActivity() {
             SystemAction.SEARCH -> openSearch()
             SystemAction.PROFILES -> openProfileSwitcher()
             // The settings button opens our settings panel, which links to the TV settings.
-            SystemAction.SETTINGS -> state = state.copy(
-                serviceEnabled = KeyRemapService.isEnabled(this),
-                homeKeyEnabled = prefs.homeKeyEnabled,
-                overlay = Overlay.Settings,
-            )
+            SystemAction.SETTINGS -> {
+                state = state.copy(
+                    serviceEnabled = KeyRemapService.isEnabled(this),
+                    homeKeyEnabled = prefs.homeKeyEnabled,
+                    overlay = Overlay.Settings,
+                )
+                checkForUpdate(maxAgeMs = 10 * 60_000L)
+            }
             else -> showIfError(googleTv.open(action.featureId))
         }
+    }
+
+    /** Looks for a newer release in the background; offers it once per version when nothing else is open. */
+    private fun checkForUpdate(maxAgeMs: Long = Updater.CHECK_EVERY_MS) {
+        ioExecutor.execute {
+            val update = updater.check(maxAgeMs)
+            mainHandler.post {
+                state = state.copy(update = update)
+                if (update != null && !updater.postponed(update.version) && resumed && state.overlay == Overlay.None && !flowRunning) {
+                    state = state.copy(overlay = Overlay.UpdatePrompt)
+                }
+            }
+        }
+    }
+
+    /** Downloads and installs the update; Android shows its own confirmation. */
+    private fun installUpdate() {
+        val update = state.update ?: return
+        if (state.updating) return
+        if (!updater.canInstall()) {
+            // Android asks once whether this app may install apps.
+            installAfterPermission = true
+            showIfError(runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")))
+                ""
+            }.getOrElse { "Could not open the install permission screen." })
+            return
+        }
+        state = state.copy(updating = true)
+        ioExecutor.execute {
+            val error = updater.install(update)
+            mainHandler.post {
+                showIfError(error)
+                state = state.copy(updating = false, overlay = if (state.overlay == Overlay.UpdatePrompt) Overlay.None else state.overlay)
+            }
+        }
+    }
+
+    private fun postponeUpdate() {
+        state.update?.let { updater.postpone(it.version) }
+        state = state.copy(overlay = Overlay.None)
     }
 
     /** Opens a search result in the chosen app: title link if supported, else the app's search, else the app. */
