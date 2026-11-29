@@ -158,8 +158,6 @@ private fun ActionItem(
     supporting: String? = null,
     danger: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
-    /** 0..1 fills the item from the left like a progress bar; null for a normal item. */
-    progress: Float? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -178,7 +176,6 @@ private fun ActionItem(
         trailingContent = trailing,
         colors = ListItemDefaults.colors(
             containerColor = when {
-                progress != null -> androidx.compose.ui.graphics.Color.Transparent
                 focused && danger -> scheme.errorContainer
                 focused -> scheme.primaryContainer
                 else -> androidx.compose.ui.graphics.Color.Transparent
@@ -191,12 +188,6 @@ private fun ActionItem(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .then(
-                if (progress == null) Modifier
-                else Modifier
-                    .background(if (focused) scheme.primaryContainer else scheme.surfaceContainerHigh)
-                    .drawBehind { drawRect(scheme.primary.copy(alpha = 0.35f), size = size.copy(width = size.width * progress)) },
-            )
             .ignoreForeignOkPress()
             .clickable(interactionSource = interaction, indication = null) { sounds.playSelect(); onClick() },
     )
@@ -351,8 +342,6 @@ fun SettingsSidePanel(
     onCheckPermissions: () -> Unit,
     update: app.axon.launcher.UpdateInfo? = null,
     updateCheck: UpdateCheck = UpdateCheck.IDLE,
-    updating: Boolean = false,
-    updateProgress: Float = 0f,
     onInstallUpdate: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
 ) {
@@ -399,9 +388,7 @@ fun SettingsSidePanel(
                 if (update != null) stringResource(R.string.update_settings, update.version) else stringResource(R.string.update_check),
                 Icons.Rounded.SystemUpdate, sounds,
                 if (update != null) onInstallUpdate else onCheckUpdate,
-                progress = if (updating) updateProgress else null,
                 supporting = when {
-                    updating -> "${stringResource(R.string.update_downloading)} ${(updateProgress * 100).toInt()} %"
                     update != null -> stringResource(R.string.update_settings_sub)
                     updateCheck == UpdateCheck.CHECKING -> stringResource(R.string.update_checking)
                     updateCheck == UpdateCheck.FAILED -> stringResource(R.string.update_check_failed)
@@ -431,118 +418,6 @@ fun HomeButtonDialog(sounds: UiSounds, onOpen: () -> Unit, onLater: () -> Unit) 
         },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.later)) } },
     )
-}
-
-/** Offers a newer release with its release notes: install now or later (the settings keep an entry for it). */
-@Composable
-fun UpdateDialog(
-    update: app.axon.launcher.UpdateInfo,
-    updating: Boolean,
-    progress: Float,
-    sounds: UiSounds,
-    onInstall: () -> Unit,
-    onLater: () -> Unit,
-) {
-    val installFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { installFocus.requestFocus() } }
-    AlertDialog(
-        // Only "Later" closes it; Back and taps outside do nothing.
-        onDismissRequest = {},
-        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
-        title = { Text(stringResource(R.string.update_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.update_text, update.version), style = MaterialTheme.typography.bodyMedium)
-                if (update.notes.isNotBlank()) ReleaseNotesBox(update.notes)
-            }
-        },
-        confirmButton = {
-            if (updating) {
-                DownloadProgressButton(progress, Modifier.focusRequester(installFocus))
-            } else {
-                Button(
-                    onClick = { sounds.playSelect(); onInstall() },
-                    modifier = Modifier.focusRequester(installFocus),
-                ) { Text(stringResource(R.string.update_install)) }
-            }
-        },
-        // No way out while downloading.
-        dismissButton = { if (!updating) TextButton(onClick = onLater) { Text(stringResource(R.string.later)) } },
-        modifier = Modifier.widthIn(max = 640.dp),
-    )
-}
-
-/** The update button while downloading: a pill that fills from the left with the progress and shows the percentage. */
-@Composable
-private fun DownloadProgressButton(progress: Float, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val shown by animateFloatAsState(progress, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "download")
-    Box(
-        modifier
-            .heightIn(min = 40.dp)
-            .widthIn(min = 200.dp)
-            .clip(CircleShape)
-            .background(scheme.surfaceContainerHighest)
-            .drawBehind { drawRect(scheme.primary, size = size.copy(width = size.width * shown)) }
-            .focusable()
-            .padding(horizontal = 24.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Text colour follows whichever side of the fill it mostly sits on.
-        Text(
-            "${stringResource(R.string.update_downloading)} ${(progress * 100).toInt()} %",
-            style = MaterialTheme.typography.labelLarge,
-            color = if (shown >= 0.5f) scheme.onPrimary else scheme.onSurface,
-        )
-    }
-}
-
-/**
- * Release notes in a rounded box: "# " lines as headings, "• " lines as bullets. Up/down scroll it while it has
- * focus; at the ends focus moves on to the buttons.
- */
-@Composable
-private fun ReleaseNotesBox(notes: String) {
-    val scheme = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    val scroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(max = 300.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(if (focused) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh)
-            .onFocusChanged { focused = it.isFocused }
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val step = 120f
-                when (e.key) {
-                    Key.DirectionDown -> if (scroll.value < scroll.maxValue) { scope.launch { scroll.animateScrollBy(step) }; true } else false
-                    Key.DirectionUp -> if (scroll.value > 0) { scope.launch { scroll.animateScrollBy(-step) }; true } else false
-                    else -> false
-                }
-            }
-            .focusable()
-            .verticalScroll(scroll)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(stringResource(R.string.update_whats_new), style = type.titleSmall, color = scheme.primary)
-        for (line in notes.lines()) {
-            when {
-                line.isBlank() -> Spacer(Modifier.height(4.dp))
-                line.startsWith("# ") -> Text(line.removePrefix("# "), style = type.titleSmall, color = scheme.onSurface)
-                line.startsWith("• ") -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("•", style = type.bodyMedium, color = scheme.primary)
-                    Text(line.removePrefix("• "), style = type.bodyMedium, color = scheme.onSurfaceVariant)
-                }
-                else -> Text(line, style = type.bodyMedium, color = scheme.onSurfaceVariant)
-            }
-        }
-    }
 }
 
 /** Short status messages (Snackbar, bottom left). */
