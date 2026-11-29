@@ -115,5 +115,10 @@
     <string name="accent_green">Green</string>
     <string name="accent_orange">Orange</string>
     <string name="accent_rose">Rose</string>
+    <string name="opt_hide">Hide app</string>
+    <string name="opt_unhide">Show app again</string>
+    <string name="hidden_apps">Hidden apps</string>
+    <string name="set_weather">Weather</string>
+    <string name="set_weather_sub">Next to the clock, for the location of your internet connection</string>
     <string name="key_service_description">Makes Axon Launcher the home screen of Google TV: the Home button and Google TV\'s home screen after start-up lead to Axon Launcher. Optionally the Assistant button opens the search, and assigned remote buttons open apps. All other buttons stay unchanged. After a search in Axon it types the term into the chosen app; only for that, and only in that app, does it briefly read the screen. Otherwise it only reads which app is in front. It stores and sends nothing.</string>
 </resources>
