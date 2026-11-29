@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
@@ -537,7 +538,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         actions.forEachIndexed { i, action ->
-                            SystemButton(action = action, selected = zone == Zone.SYSTEM && sys == i, pulse = pulse)
+                            SystemButton(action = action, selected = zone == Zone.SYSTEM && sys == i, pulse = pulse, badge = action == SystemAction.SETTINGS && state.update != null)
                         }
                     }
                 }
@@ -570,7 +571,7 @@ fun HomeScreen(
 
 /** A button in the dock: just the icon at rest; when selected a shape (circle -> cookie) morphs in behind it and it grows. */
 @Composable
-private fun SystemButton(action: SystemAction, selected: Boolean, pulse: State<Color>) {
+private fun SystemButton(action: SystemAction, selected: Boolean, pulse: State<Color>, badge: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val progress = selectionProgress(selected)
     val scale = animateFloatAsState(if (selected) 1.12f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "sysScale")
@@ -589,6 +590,20 @@ private fun SystemButton(action: SystemAction, selected: Boolean, pulse: State<C
             tint = if (selected) scheme.onPrimaryContainer else systemActionColor(action, scheme.onSurface, dark = scheme.background.luminance() < 0.5f),
             modifier = Modifier.size(32.dp),
         )
+        // Something waiting here (an update on the settings button): a small dot at the top right.
+        if (badge) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.dp, end = 6.dp)
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(scheme.surfaceContainerHigh)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+                    .background(scheme.primary),
+            )
+        }
     }
 }
 
