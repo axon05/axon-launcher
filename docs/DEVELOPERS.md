@@ -5,6 +5,7 @@ see the [README](../README.md).
 
 - [Building](#building)
 - [Setting up a TV over ADB](#setting-up-a-tv-over-adb)
+- [Developer menu](#developer-menu)
 - [Debug and test commands](#debug-and-test-commands)
 - [Logs](#logs)
 - [Releases and automatic updates](#releases-and-automatic-updates)
@@ -59,6 +60,25 @@ adb shell cmd locale set-app-locales app.axon.launcher --locales ja-JP   # any s
 adb shell cmd locale set-app-locales app.axon.launcher --locales ""      # back to the TV's language
 ```
 
+## Developer menu
+
+Open **Settings → About Axon Launcher** and press the **Axon Launcher** version entry five times quickly. The
+**Developer options** appear in About from then on (or unlock them with `--ez developer true`).
+
+The menu shows the version, Android version, device, whether the Home button service and the media listener are
+connected, the app count, the update state and the language and region. Below that, switches for every tool:
+
+| Group | Tools |
+|---|---|
+| Test data | Demo view, test accounts, test media, 20 test apps, 3 test HDMI inputs, low remote battery, network type, fixed clock |
+| Overlays | 8 dp alignment grid, frame rate, key log, right-to-left layout, 30 % larger text |
+| Simulations | Update with fake download, failed update check, offline search, low memory |
+| Maintenance | Check for updates now, reconnect services, ask for permissions again, clear search history, reset usage order, write state to the log, turn off all test values, hide the menu |
+
+Test values only change what the screen shows. Test accounts, media, apps and inputs never reach Google TV, a
+media session or the app list on the TV, and a restart of the launcher shows the real data again (only the
+demo view and the unlocked menu are remembered).
+
 ## Debug and test commands
 
 All commands go through one broadcast. Only senders holding the `DUMP` permission (ADB or root) can use it, so
@@ -68,11 +88,67 @@ other apps on the TV can't change anything.
 adb shell am broadcast -a app.axon.launcher.action.CONFIG <extras>
 ```
 
+Several extras can be combined in one call.
+
+### Test data
+
+| Extras | What it does |
+|---|---|
+| `--ez demo true` | Demo view for screenshots: every profile shows as "Axon" without a picture, the clock shows 4:20 PM and popular apps come first. Kept until `--ez demo false`. |
+| `--es testProfiles on` | Test accounts Alex, Sam, Maximilian-Alexander, Kim and Jo (a long name for layout checks). Your own: `--es testProfiles 'Mia,Noah'`. Off: `--es testProfiles off`. Switching between them only changes the screen. |
+| `--es testMedia on` | Lorem Ipsum playing in the player; play/pause works. Your own: `--es testMedia 'Title|Artist'`. Off: `--es testMedia off`. |
+| `--ei testApps 30` | Adds 30 placeholder apps to the app list and the home row (0 removes them). |
+| `--ei testInputs 3` | Adds HDMI inputs "HDMI 1 (test)" and so on (0 removes them). |
+| `--ei remoteBattery 12` | Shows the remote's battery at 12 % (-1 shows the real level again). |
+| `--es network wifi` | Network icon: `wifi`, `ethernet`, `none`, or `off` for the real one. |
+| `--es clock 9:41` | Fixed clock (24-hour input, shown in the TV's format). `off` shows the real time. |
+
+### Overlays
+
+| Extras | What it does |
+|---|---|
+| `--ez grid true` | 8 dp alignment grid, with stronger lines every 48 dp (the launcher's screen margin). |
+| `--ez fps true` | Frames per second in the top left corner. It asks for every frame itself, so turn it off for normal use. |
+| `--ez keys true` | Shows the last six remote buttons that reach the launcher. |
+| `--ez rtl true` | Mirrored right-to-left layout, to check Arabic without changing the language. |
+| `--ef fontScale 1.3` | Text size multiplier on top of the system's (0.5 to 2). |
+
+### Simulations
+
+| Extras | What it does |
+|---|---|
+| `--ez simulateUpdate true` | Opens the update window with a made-up version 9.9.9 and a Lorem ipsum changelog. **Update** runs a six-second fake download with the progress bar; nothing is installed. **Later** ends the simulation. |
+| `--ez simulateUpdateFailure true` | Settings → Check for updates shows "GitHub can't be reached". |
+| `--ez offlineSearch true` | The movie and show search fails as if offline (`false` to end). |
+| `--ez trimMemory true` | Runs the low-memory path: cached artwork is released and reloaded when needed. |
+
+### Screens and settings
+
+| Extras | What it does |
+|---|---|
+| `--es open <screen>` | Opens `home`, `search`, `allApps`, `settings`, `profiles`, `inputs`, `about`, `developer` or `update` (a known update, otherwise the simulation). |
+| `--es theme light` | `light` or `dark`. |
+| `--ez sounds false` | Interface sounds on or off. |
+| `--es homeMode recent` | `recent` (sorted by use) or `classic` (custom layout). |
+| `--ez developer true` | Unlocks the developer menu (`false` hides it). |
+
+### Maintenance
+
+| Extras | What it does |
+|---|---|
+| `--ez checkUpdate true` | Asks GitHub for a new release right now. |
+| `--ez rebind true` | Reconnects the Home button service and the media listener. |
+| `--ez resetPermissions true` | Runs the first-start permission prompts again. |
+| `--ez clearHistory true` | Clears the search history. |
+| `--ez clearUsage true` | Forgets when apps were last opened, so the automatic row starts with popular apps again. |
+| `--ez dumpState true` | Writes the visible state (screen, apps, profile, player, network, update, services, test values) to the log. |
+| `--ez resetDev true` | Turns off every test value and the demo view. |
+
+### Other commands
+
 | Extras | What it does |
 |---|---|
 | `--ez debug true` | Logs every window change and the key code of every remote button. `false` turns it off. |
-| `--ez demo true` | Demo view for screenshots: every profile shows as "Axon" without a picture, the clock shows 4:20 PM and popular apps come first. Kept until `--ez demo false`. |
-| `--ez simulateUpdate true` | Opens the update window with a made-up version 9.9.9 and a Lorem ipsum changelog. **Update** runs a six-second fake download with the progress bar; nothing is installed. **Later** ends the simulation. |
 | `--es front <packages>` | Puts these apps at the front of the automatic home row, in this order. Example: `--es front com.netflix.ninja,com.google.android.youtube.tv` |
 | `--es searchIn <package> --es query <term>` | Runs an in-app search exactly like the search screen. Example: `--es searchIn com.spotify.tv.android --es query 'Queen'` |
 | `--es config '<json>'` | Renames HDMI inputs and assigns remote buttons, see below. |
@@ -105,6 +181,7 @@ Useful lines:
 | `Key service was not bound; re-enabled it` | Android left the service unbound after an update; it was reconnected. |
 | `Search typer: …` | Progress of typing a search term into another app. |
 | `Update check failed` / `Update installed` | Result of the update check and of an installation. |
+| `State: …` | Output of `--ez dumpState true` or **Write state to the log**. |
 
 ## Releases and automatic updates
 
@@ -154,7 +231,9 @@ android/app/src/main/java/app/axon/launcher/
   SearchTyper.kt           Types a search term into another app's search
   MediaNotificationService.kt  Media sessions for the player
   Updater.kt               Update check, download and installation
-  ui/                      Jetpack Compose screens (home, all apps, search, settings, update window)
+  DevTools.kt              Developer test values laid over the state (unit tested)
+  ui/                      Jetpack Compose screens (home, all apps, search, settings, about, developer menu,
+                           update window, developer overlays)
 android/app/src/main/res/
   values*/strings.xml      Interface texts in 16 languages
   font/google_sans_flex.ttf  Google Sans Flex (SIL Open Font License 1.1)
