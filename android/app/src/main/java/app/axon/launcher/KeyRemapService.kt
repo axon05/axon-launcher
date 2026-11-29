@@ -265,6 +265,9 @@ class KeyRemapService : AccessibilityService() {
         private const val HOME_HOLD_MS = 450L
         /** When to look for Google's home after the service connects. */
         private val COVER_CHECKS_MS = longArrayOf(600, 1500, 3000, 6000)
+        private const val REBIND_PAUSE_MS = 800L
+        /** Pauses between the checks after an update (about 3, 8 and 16 seconds after it). */
+        private val REPAIR_CHECKS_MS = longArrayOf(3000, 5000, 8000)
 
         @Volatile private var instance: KeyRemapService? = null
         @Volatile private var googleChosen = false
@@ -340,6 +343,21 @@ class KeyRemapService : AccessibilityService() {
          * Keeps KeyRemapService and MediaNotificationService enabled in Settings.Secure after updates or
          * force-stops (only works if WRITE_SECURE_SETTINGS was granted via adb).
          */
+        /**
+         * After an update Android sometimes leaves the service enabled but unbound, so Home stops working. Checks a
+         * few times while the system settles and re-enables the service if it's still not bound.
+         */
+        fun repairAfterUpdate(context: Context) {
+            val app = context.applicationContext
+            Thread({
+                for (delay in REPAIR_CHECKS_MS) {
+                    Thread.sleep(delay)
+                    if (isEnabled(app)) return@Thread
+                    ensureBound(app)
+                }
+            }, "axon-repair").start()
+        }
+
         fun ensureBound(context: Context) {
             try {
                 val cr = context.contentResolver
@@ -369,11 +387,19 @@ class KeyRemapService : AccessibilityService() {
                 // Only re-add our service, keep the others.
                 val withoutAxon = Fusion.serviceList(curA11y, a11yComp, false)
                 val withAxon = Fusion.serviceList(curA11y, a11yComp, true)
-                if (curA11y.split(':').contains(a11yComp)) {
-                    android.provider.Settings.Secure.putString(cr, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, withoutAxon)
-                }
-                android.provider.Settings.Secure.putString(cr, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, withAxon)
-                android.provider.Settings.Secure.putInt(cr, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                // Enabled but not bound (happens after updates): switch it off and on again. The pause matters,
+                // the system ignores an off/on in the same moment. Runs off the main thread because of the pause.
+                Thread({
+                    runCatching {
+                        if (curA11y.split(':').contains(a11yComp)) {
+                            android.provider.Settings.Secure.putString(cr, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, withoutAxon)
+                            Thread.sleep(REBIND_PAUSE_MS)
+                        }
+                        android.provider.Settings.Secure.putString(cr, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, withAxon)
+                        android.provider.Settings.Secure.putInt(cr, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                        Log.i(Axon.TAG, "Key service was not bound; re-enabled it")
+                    }.onFailure { Log.w(Axon.TAG, "Could not re-enable the key service", it) }
+                }, "axon-rebind").start()
             } catch (_: SecurityException) {
                 // No WRITE_SECURE_SETTINGS: the user enables the service manually.
             } catch (_: Exception) {}
@@ -397,7 +423,13 @@ class BootReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         KeyRemapService.ensureBound(context)
         MediaBridge.ensureListener(context)
-        if (intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            // The receiver's process may be gone before the checks finish, so keep it alive for them.
+            val pending = goAsync()
+            KeyRemapService.repairAfterUpdate(context)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ pending.finish() }, 9_000L)
+            return
+        }
         val homeKey = runCatching {
             context.getSharedPreferences(Axon.PREFS, Context.MODE_PRIVATE).getBoolean(KeyRemapService.HOME_KEY, true)
         }.getOrDefault(true)
