@@ -54,6 +54,7 @@ fun LauncherApp(
     onClearSearchHistory: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSounds: () -> Unit,
+    onToggleWeather: () -> Unit,
     onToggleHomeKey: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenPreviousLauncher: () -> Unit,
@@ -68,6 +69,7 @@ fun LauncherApp(
     onToggleHomeMode: () -> Unit,
     onAddToHome: (CatalogEntry) -> Unit,
     onRemoveFromHome: (CatalogEntry) -> Unit,
+    onToggleHidden: (CatalogEntry) -> Unit,
     onStartMoving: (CatalogEntry) -> Unit,
     onMoveBy: (Int) -> Unit,
     onFinishMoving: () -> Unit,
@@ -152,6 +154,7 @@ fun LauncherApp(
                 homeMode = state.homeMode,
                 fromHome = state.screen == Screen.HOME,
                 pinned = state.pinned,
+                hidden = state.hidden,
                 sounds = sounds,
                 onOpen = onLaunchEntry,
                 onAddToHome = onAddToHome,
@@ -162,6 +165,7 @@ fun LauncherApp(
                 onMoveToFront = onMoveToFront,
                 onUninstall = onUninstall,
                 onRenameInput = onStartRenameInput,
+                onToggleHidden = onToggleHidden,
             )
 
             // Rename HDMI input
@@ -196,6 +200,7 @@ fun LauncherApp(
                 visible = state.overlay == Overlay.Settings,
                 themeMode = state.themeMode,
                 soundsEnabled = state.soundsEnabled,
+                weatherEnabled = state.weatherEnabled,
                 homeKeyEnabled = state.homeKeyEnabled,
                 serviceEnabled = state.serviceEnabled,
                 homeMode = state.homeMode,
@@ -204,6 +209,7 @@ fun LauncherApp(
                 onToggleHomeMode = onToggleHomeMode,
                 onToggleTheme = onToggleTheme,
                 onToggleSounds = onToggleSounds,
+                onToggleWeather = onToggleWeather,
                 onToggleHomeKey = onToggleHomeKey,
                 onOpenAccessibility = onOpenAccessibility,
                 onOpenPreviousLauncher = onOpenPreviousLauncher,
