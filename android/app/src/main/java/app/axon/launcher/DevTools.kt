@@ -1,0 +1,85 @@
+package app.axon.launcher
+
+import android.os.SystemClock
+import app.axon.launcher.ui.LauncherState
+import app.axon.launcher.ui.NetworkKind
+import app.axon.launcher.ui.NowPlaying
+import app.axon.launcher.ui.ProfileUi
+
+/**
+ * Developer test values laid over the real launcher state. Nothing real is changed: test accounts, media, apps
+ * and inputs exist only on screen, and turning a value off shows the real data again. Set over ADB
+ * (docs/DEVELOPERS.md) or from the developer menu.
+ */
+data class DevOverrides(
+    /** Test accounts instead of the Google TV profiles. */
+    val testProfiles: List<ProfileUi>? = null,
+    val activeTestProfile: Int = 0,
+    /** Test media in the player. */
+    val testMedia: NowPlaying? = null,
+    /** Remote battery level 0..100. */
+    val remoteBattery: Int? = null,
+    val network: NetworkKind? = null,
+    /** Fixed clock time, "HH:mm". */
+    val clock: String? = null,
+    /** Number of test apps added to the app list and the home row. */
+    val testApps: Int = 0,
+    /** Number of test HDMI inputs. */
+    val testInputs: Int = 0,
+    /** 8 dp alignment grid over the screen. */
+    val grid: Boolean = false,
+    /** Frames per second in the corner. */
+    val fps: Boolean = false,
+    /** The last remote buttons pressed, on screen. */
+    val keyOverlay: Boolean = false,
+    /** Right-to-left layout without changing the language. */
+    val rtl: Boolean = false,
+    /** Text size multiplier on top of the system's. */
+    val fontScale: Float = 1f,
+    /** The movie and show search behaves as if offline. */
+    val offlineSearch: Boolean = false,
+) {
+    val active: Boolean get() = this != DevOverrides()
+
+    fun applyTo(s: LauncherState): LauncherState {
+        var out = s
+        testProfiles?.takeIf { it.isNotEmpty() }?.let { list ->
+            out = out.copy(profiles = list, profile = list[activeTestProfile.coerceIn(0, list.lastIndex)])
+        }
+        testMedia?.let { out = out.copy(nowPlaying = it) }
+        remoteBattery?.let { level ->
+            val others = out.batteries.filter { it.kind != DeviceBattery.Kind.REMOTE }
+            out = out.copy(batteries = listOf(DeviceBattery(DeviceBattery.Kind.REMOTE, "Remote", level, charging = false)) + others)
+        }
+        network?.let { out = out.copy(network = it) }
+        if (testApps > 0) {
+            val apps = testAppEntries(testApps)
+            out = out.copy(allEntries = out.allEntries + apps, homeEntries = (out.homeEntries + apps).take(AppOrder.MAX_HOME_TILES))
+        }
+        if (testInputs > 0) {
+            val inputs = (1..testInputs).map { CatalogEntry("input.test$it", "HDMI $it (test)", CatalogEntry.KIND_INPUT) }
+            out = out.copy(inputs = out.inputs + inputs, allEntries = out.allEntries + inputs)
+        }
+        return out.copy(dev = this)
+    }
+
+    companion object {
+        /** Test account names, including a long one for layout checks. */
+        val TEST_NAMES = listOf("Alex", "Sam", "Maximilian-Alexander", "Kim", "Jo")
+
+        fun testProfiles(names: List<String> = TEST_NAMES): List<ProfileUi> =
+            names.filter { it.isNotBlank() }.map { ProfileUi(name = it.trim(), avatarPath = "", account = TEST_ACCOUNT_PREFIX + it.trim().lowercase()) }
+
+        fun testMedia(title: String = "Lorem Ipsum", artist: String = "Dolor Sit Amet", appId: String = "com.spotify.tv.android", playing: Boolean = true) =
+            NowPlaying(
+                title = title, artist = artist, appId = appId, appName = "Test", playing = playing, cover = "",
+                positionMs = 42_000L, durationMs = 215_000L, speed = 1f, readAt = SystemClock.elapsedRealtime(),
+            )
+
+        fun testAppEntries(count: Int): List<CatalogEntry> =
+            (1..count.coerceIn(0, 200)).map { CatalogEntry("$TEST_APP_PREFIX$it", "Test app $it", CatalogEntry.KIND_APP) }
+
+        const val TEST_ACCOUNT_PREFIX = "test:"
+        const val TEST_APP_PREFIX = "test.app."
+    }
+}
