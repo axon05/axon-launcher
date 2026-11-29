@@ -377,7 +377,7 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize()) {
         TopBar(
             profile = state.profile,
-            demo = state.demo,
+            fixedTime = state.dev.clock ?: if (state.demo) "16:20" else null,
             appArt = appArt,
             network = state.network,
             avatarSelected = zone == Zone.TOP && top == 0,
