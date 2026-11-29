@@ -105,8 +105,9 @@
     <string name="update_whats_new">What\'s new</string>
     <string name="about_title">About Axon Launcher</string>
     <string name="about_version">Version %1$s (%2$d)</string>
-    <string name="about_made_by">Made by</string>
+    <string name="about_made_by">Developed with Pride by %1$s</string>
     <string name="about_source">Source code</string>
+    <string name="about_source_scan">Scan with your phone to open the source code</string>
     <string name="about_licenses">Licenses</string>
     <string name="about_data">Movie and show data</string>
     <string name="accent_title">Accent color</string>
