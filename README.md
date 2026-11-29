@@ -138,6 +138,13 @@ cd android
 
 The APK ends up in `android/app/build/outputs/apk/debug/app-debug.apk`. It runs on Android 9 and newer.
 
+## For developers
+
+Axon Launcher has built-in debug and test tools: debug logging, a demo view for screenshots, a simulated update,
+in-app search and home row commands, and remote button setup, all over ADB. The
+[developer guide](docs/DEVELOPERS.md) documents them, along with building, signing, releases and the release
+notes format.
+
 ## License
 
 Axon Launcher is released under the [MIT license](LICENSE); third-party parts are listed in
