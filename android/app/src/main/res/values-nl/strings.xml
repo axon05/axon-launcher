@@ -102,8 +102,9 @@
     <string name="update_whats_new">Wat is er nieuw</string>
     <string name="about_title">Over Axon Launcher</string>
     <string name="about_version">Versie %1$s (%2$d)</string>
-    <string name="about_made_by">Gemaakt door</string>
+    <string name="about_made_by">Met trots ontwikkeld door %1$s</string>
     <string name="about_source">Broncode</string>
+    <string name="about_source_scan">Scan met je telefoon om de broncode te openen</string>
     <string name="about_licenses">Licenties</string>
     <string name="about_data">Film- en seriegegevens</string>
     <string name="accent_title">Accentkleur</string>
