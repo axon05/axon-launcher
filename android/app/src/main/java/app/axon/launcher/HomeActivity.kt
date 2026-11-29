@@ -251,6 +251,7 @@ class HomeActivity : ComponentActivity() {
                 onInstallUpdate = ::installUpdate,
                 onPostponeUpdate = ::postponeUpdate,
                 onCheckUpdate = ::checkUpdateNow,
+                onOpenUpdate = ::openUpdateScreen,
                 onOpenPreviousLauncher = {
                     state = state.copy(overlay = Overlay.None)
                     showIfError(catalog.openPreviousLauncher())
@@ -641,6 +642,7 @@ class HomeActivity : ComponentActivity() {
             return
         }
         state = state.copy(updating = true, updateProgress = 0f)
+        if (simulatedUpdate) { simulateDownload(); return }
         ioExecutor.execute {
             var shown = -1
             val error = updater.install(update) { progress ->
@@ -653,7 +655,11 @@ class HomeActivity : ComponentActivity() {
             }
             mainHandler.post {
                 showIfError(error)
-                state = state.copy(updating = false, overlay = if (state.overlay == Overlay.UpdatePrompt) Overlay.None else state.overlay)
+                // Close once the system installer took over; on an error the window stays so it can be retried.
+                state = state.copy(
+                    updating = false,
+                    overlay = if (error.isEmpty() && state.overlay == Overlay.UpdatePrompt) Overlay.None else state.overlay,
+                )
             }
         }
     }
@@ -669,7 +675,35 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    /** Settings: open the update window for the known update. */
+    private fun openUpdateScreen() {
+        if (state.update != null) state = state.copy(overlay = Overlay.UpdatePrompt)
+    }
+
+    /** Test mode (adb): shows a made-up update; "Update" runs a fake download and installs nothing. */
+    private var simulatedUpdate = false
+    private var updateBeforeSimulation: UpdateInfo? = null
+
+    private fun simulateUpdate() {
+        if (!simulatedUpdate) updateBeforeSimulation = state.update
+        simulatedUpdate = true
+        state = state.copy(update = UpdateInfo("9.9.9", "", SIMULATED_NOTES), updating = false, updateProgress = 0f, overlay = Overlay.UpdatePrompt)
+    }
+
+    private fun endSimulation() {
+        simulatedUpdate = false
+        state = state.copy(update = updateBeforeSimulation, updating = false, updateProgress = 0f, overlay = Overlay.None)
+    }
+
+    /** About six seconds from 0 to 100 %, then the window closes as after a real download. */
+    private fun simulateDownload() {
+        val steps = 60
+        for (i in 1..steps) mainHandler.postDelayed({ if (simulatedUpdate) state = state.copy(updateProgress = i / steps.toFloat()) }, i * 100L)
+        mainHandler.postDelayed({ if (simulatedUpdate) endSimulation() }, steps * 100L + 800L)
+    }
+
     private fun postponeUpdate() {
+        if (simulatedUpdate) { endSimulation(); return }
         state.update?.let { updater.postpone(it.version) }
         state = state.copy(overlay = Overlay.None)
     }
@@ -812,7 +846,7 @@ class HomeActivity : ComponentActivity() {
     /**
      * Settings via adb: `adb shell am broadcast -a app.axon.launcher.action.CONFIG` with `--ez debug true`,
      * `--es config '<json>'`, `--es searchIn <package> --es query <term>`, `--es front <packages>` or
-     * `--ez demo true`. Requires DUMP (adb or root). HomeActivity is exported as HOME, so its own intent
+     * `--ez demo true` or `--ez simulateUpdate true`. Requires DUMP (adb or root). HomeActivity is exported as HOME, so its own intent
      * extras could come from any app and aren't used for this.
      */
     private val configReceiver = object : BroadcastReceiver() {
@@ -827,6 +861,8 @@ class HomeActivity : ComponentActivity() {
             intent.getStringExtra("searchIn")?.let { pkg ->
                 showIfError(googleTv.search(pkg, intent.getStringExtra("query").orEmpty()))
             }
+            // `--ez simulateUpdate true`: shows the update window with a made-up version (see simulateUpdate()).
+            if (intent.getBooleanExtra("simulateUpdate", false)) simulateUpdate()
             if (intent.hasExtra("demo")) {
                 demo = intent.getBooleanExtra("demo", false)
                 rawPrefs.edit().putBoolean(DEMO, demo).apply()
@@ -852,6 +888,19 @@ class HomeActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Changelog of the simulated update. */
+        private val SIMULATED_NOTES = """
+            # What's new
+            • Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.
+            • Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+            • Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
+
+            # Improvements
+            • Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+            • Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium.
+            • Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit.
+        """.trimIndent()
+
         const val DEBUG = "debug"
         private const val DEMO = "demo"
         const val ACTION_CONFIG = "app.axon.launcher.action.CONFIG"
