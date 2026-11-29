@@ -102,11 +102,14 @@ class Updater(private val context: Context) {
     /** Whether Android allows this app to install packages; if not, the user has to allow it once in settings. */
     fun canInstall(): Boolean = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
-    /** Downloads the APK and hands it to the package installer. Returns "" when the installer took over, otherwise the reason. */
-    fun install(update: UpdateInfo): String {
+    /**
+     * Downloads the APK and hands it to the package installer. [onProgress] gets 0..1 while downloading (on this
+     * thread). Returns "" when the installer took over, otherwise the reason.
+     */
+    fun install(update: UpdateInfo, onProgress: (Float) -> Unit = {}): String {
         val file = File(context.cacheDir, "update.apk")
         try {
-            file.writeBytes(get(update.apkUrl))
+            download(update.apkUrl, file, onProgress)
             // Only a newer build of this app; the installer itself checks the signature.
             val archive = context.packageManager.getPackageArchiveInfo(file.path, 0) ?: return "The download is not an APK."
             if (archive.packageName != context.packageName) return "The download is a different app."
@@ -130,6 +133,35 @@ class Updater(private val context: Context) {
             return "The update could not be installed."
         } finally {
             file.delete()
+        }
+    }
+
+    /** Streams [url] into [file], reporting progress from the content length. */
+    private fun download(url: String, file: File, onProgress: (Float) -> Unit) {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 8000
+            connection.readTimeout = 30000
+            connection.setRequestProperty("User-Agent", "AxonLauncher/${BuildConfig.VERSION_NAME}")
+            if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
+            val total = connection.contentLengthLong
+            var done = 0L
+            onProgress(0f)
+            connection.inputStream.use { input ->
+                file.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        done += n
+                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                    }
+                }
+            }
+            onProgress(1f)
+        } finally {
+            connection.disconnect()
         }
     }
 
