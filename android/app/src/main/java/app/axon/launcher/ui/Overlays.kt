@@ -1,6 +1,15 @@
 package app.axon.launcher.ui
 
 import app.axon.launcher.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -408,7 +417,7 @@ fun HomeButtonDialog(sounds: UiSounds, onOpen: () -> Unit, onLater: () -> Unit) 
     )
 }
 
-/** Offers a newer release: install now or later (the settings keep an entry for it). */
+/** Offers a newer release with its release notes: install now or later (the settings keep an entry for it). */
 @Composable
 fun UpdateDialog(update: app.axon.launcher.UpdateInfo, updating: Boolean, sounds: UiSounds, onInstall: () -> Unit, onLater: () -> Unit) {
     val installFocus = remember { FocusRequester() }
@@ -417,7 +426,12 @@ fun UpdateDialog(update: app.axon.launcher.UpdateInfo, updating: Boolean, sounds
         onDismissRequest = onLater,
         icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
         title = { Text(stringResource(R.string.update_title)) },
-        text = { Text(stringResource(R.string.update_text, update.version)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.update_text, update.version), style = MaterialTheme.typography.bodyMedium)
+                if (update.notes.isNotBlank()) ReleaseNotesBox(update.notes)
+            }
+        },
         confirmButton = {
             Button(
                 onClick = { sounds.playSelect(); onInstall() },
@@ -426,7 +440,55 @@ fun UpdateDialog(update: app.axon.launcher.UpdateInfo, updating: Boolean, sounds
             ) { Text(stringResource(if (updating) R.string.update_downloading else R.string.update_install)) }
         },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.later)) } },
+        modifier = Modifier.widthIn(max = 640.dp),
     )
+}
+
+/**
+ * Release notes in a rounded box: "# " lines as headings, "• " lines as bullets. Up/down scroll it while it has
+ * focus; at the ends focus moves on to the buttons.
+ */
+@Composable
+private fun ReleaseNotesBox(notes: String) {
+    val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(max = 300.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(if (focused) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val step = 120f
+                when (e.key) {
+                    Key.DirectionDown -> if (scroll.value < scroll.maxValue) { scope.launch { scroll.animateScrollBy(step) }; true } else false
+                    Key.DirectionUp -> if (scroll.value > 0) { scope.launch { scroll.animateScrollBy(-step) }; true } else false
+                    else -> false
+                }
+            }
+            .focusable()
+            .verticalScroll(scroll)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(R.string.update_whats_new), style = type.titleSmall, color = scheme.primary)
+        for (line in notes.lines()) {
+            when {
+                line.isBlank() -> Spacer(Modifier.height(4.dp))
+                line.startsWith("# ") -> Text(line.removePrefix("# "), style = type.titleSmall, color = scheme.onSurface)
+                line.startsWith("• ") -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("•", style = type.bodyMedium, color = scheme.primary)
+                    Text(line.removePrefix("• "), style = type.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+                else -> Text(line, style = type.bodyMedium, color = scheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 /** Short status messages (Snackbar, bottom left). */
