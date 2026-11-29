@@ -112,5 +112,10 @@
     <string name="accent_green">Зелёный</string>
     <string name="accent_orange">Оранжевый</string>
     <string name="accent_rose">Розовый</string>
+    <string name="opt_hide">Скрыть приложение</string>
+    <string name="opt_unhide">Показать снова</string>
+    <string name="hidden_apps">Скрытые приложения</string>
+    <string name="set_weather">Погода</string>
+    <string name="set_weather_sub">Рядом с часами, для местоположения вашего интернет-подключения</string>
     <string name="key_service_description">Делает Axon Launcher главным экраном Google TV: кнопка «Домой» и главный экран Google TV после включения ведут в Axon Launcher. По желанию кнопка Ассистента открывает поиск, а назначенные кнопки открывают приложения. Остальные кнопки работают как обычно. После поиска в Axon служба вводит запрос в выбранное приложение; только для этого и только в нём она кратко читает экран. В остальное время она видит лишь, какое приложение открыто. Ничего не сохраняет и не отправляет.</string>
 </resources>
