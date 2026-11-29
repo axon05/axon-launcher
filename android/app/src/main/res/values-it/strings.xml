@@ -102,8 +102,9 @@
     <string name="update_whats_new">Novità</string>
     <string name="about_title">Informazioni su Axon Launcher</string>
     <string name="about_version">Versione %1$s (%2$d)</string>
-    <string name="about_made_by">Creato da</string>
+    <string name="about_made_by">Sviluppato con orgoglio da %1$s</string>
     <string name="about_source">Codice sorgente</string>
+    <string name="about_source_scan">Inquadra con il telefono per aprire il codice sorgente</string>
     <string name="about_licenses">Licenze</string>
     <string name="about_data">Dati di film e serie</string>
     <string name="accent_title">Colore di accento</string>
