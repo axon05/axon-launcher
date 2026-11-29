@@ -79,6 +79,7 @@ data class LauncherState(
     val lastUsed: Map<String, Long> = emptyMap(),
     val runningAppId: String? = null,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val accent: app.axon.launcher.Accent = app.axon.launcher.Accent.CYAN,
     val soundsEnabled: Boolean = true,
     val homeKeyEnabled: Boolean = true,
     val serviceEnabled: Boolean = false,
