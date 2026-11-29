@@ -86,6 +86,8 @@ data class LauncherState(
     val update: app.axon.launcher.UpdateInfo? = null,
     /** True while an update is downloading. */
     val updating: Boolean = false,
+    /** Download progress of the update, 0..1. */
+    val updateProgress: Float = 0f,
     /** Result of the last update check started from the settings. */
     val updateCheck: UpdateCheck = UpdateCheck.IDLE,
     val network: NetworkKind = NetworkKind.NONE,
