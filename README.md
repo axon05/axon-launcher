@@ -59,6 +59,8 @@ one press. No computer, no ADB, no new download.
   All apps are one tile away, sorted by name or by last use.
 - **Google TV stays close.** Profiles, accounts, TV settings, inputs and accessories are all reachable from the
   round buttons.
+- **Your colours.** Pick an accent colour: cyan, violet, green, orange or rose, each a full Material 3 colour
+  scheme in dark and light.
 - **Made for the remote.** Every screen works with the D-pad alone, with clear focus and gentle sounds.
 - **Speaks your language.** The interface comes in 16 languages, and search results come from your country's
   streaming catalogue.
