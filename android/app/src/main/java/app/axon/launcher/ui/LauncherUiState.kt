@@ -81,6 +81,9 @@ data class LauncherState(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accent: app.axon.launcher.Accent = app.axon.launcher.Accent.CYAN,
     val soundsEnabled: Boolean = true,
+    /** Weather next to the clock: on/off, and the current weather (null until known, or offline). */
+    val weatherEnabled: Boolean = true,
+    val weather: app.axon.launcher.WeatherNow? = null,
     val homeKeyEnabled: Boolean = true,
     val serviceEnabled: Boolean = false,
     val profile: ProfileUi = ProfileUi(),
@@ -109,6 +112,8 @@ data class LauncherState(
     val homeMode: app.axon.launcher.HomeMode = app.axon.launcher.HomeMode.CLASSIC,
     /** Apps in the classic home row (only used in [HomeMode.CLASSIC]). */
     val pinned: List<String> = emptyList(),
+    /** Apps the user hid (see LauncherPrefs.hidden). */
+    val hidden: List<String> = emptyList(),
     /** What's playing on the TV, or null. */
     val nowPlaying: NowPlaying? = null,
     /** Classic edit mode: the app currently being moved, or null. */
