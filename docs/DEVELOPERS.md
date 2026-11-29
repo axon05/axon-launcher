@@ -208,7 +208,9 @@ Useful lines:
 ## Releases and automatic updates
 
 The launcher asks `https://api.github.com/repos/axon05/axon-launcher/releases/latest` for the newest release
-(at most every six hours, and from **Settings → Check for updates**). A release is offered when its tag
+(on every start of the launcher, every return to it, every five minutes while it's visible, and from
+**Settings → Check for updates**; requests are conditional, so unchanged answers don't count against GitHub's rate
+limit). A release is offered when its tag
 (`v1.2.3`) is a higher version than the installed one and it has an `.apk` asset.
 
 To publish a release:
