@@ -102,8 +102,9 @@
     <string name="update_whats_new">新功能</string>
     <string name="about_title">關於 Axon Launcher</string>
     <string name="about_version">版本 %1$s (%2$d)</string>
-    <string name="about_made_by">開發者</string>
+    <string name="about_made_by">由 %1$s 驕傲地開發</string>
     <string name="about_source">原始碼</string>
+    <string name="about_source_scan">用手機掃描以開啟原始碼</string>
     <string name="about_licenses">授權</string>
     <string name="about_data">電影和影集資料</string>
     <string name="accent_title">強調色</string>
