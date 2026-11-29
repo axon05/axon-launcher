@@ -57,6 +57,7 @@ fun LauncherApp(
     onCheckPermissions: () -> Unit,
     onInstallUpdate: () -> Unit,
     onPostponeUpdate: () -> Unit,
+    onCheckUpdate: () -> Unit,
     onToggleHomeMode: () -> Unit,
     onAddToHome: (CatalogEntry) -> Unit,
     onRemoveFromHome: (CatalogEntry) -> Unit,
@@ -195,7 +196,9 @@ fun LauncherApp(
                 onOpenPreviousLauncher = onOpenPreviousLauncher,
                 onCheckPermissions = onCheckPermissions,
                 update = state.update,
+                updateCheck = state.updateCheck,
                 onInstallUpdate = onInstallUpdate,
+                onCheckUpdate = onCheckUpdate,
             )
 
             ProfileSwitcherOverlay(
