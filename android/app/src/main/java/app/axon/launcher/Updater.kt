@@ -1,0 +1,143 @@
+package app.axon.launcher
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
+import android.util.Log
+import androidx.core.content.IntentCompat
+import androidx.core.content.pm.PackageInfoCompat
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** A newer release on GitHub and where to download its APK. */
+data class UpdateInfo(val version: String, val apkUrl: String)
+
+/** Compares release versions like "1.0.2" or "v1.1". No Android types, so it's unit tested. */
+object Versions {
+    fun isNewer(candidate: String, current: String): Boolean {
+        val a = parts(candidate)
+        val b = parts(current)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    private fun parts(version: String): List<Int> =
+        version.trim().removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+}
+
+/**
+ * Checks GitHub for a newer release and installs it through Android's package installer. The user confirms the
+ * install; Android refuses APKs signed with a different key. All calls block, so run them off the main thread.
+ */
+class Updater(private val context: Context) {
+    private val prefs = context.getSharedPreferences(Axon.PREFS, Context.MODE_PRIVATE)
+
+    /** The latest release if it's newer than this build. Asks GitHub at most every [maxAgeMs], otherwise uses the last answer. */
+    fun check(maxAgeMs: Long = CHECK_EVERY_MS): UpdateInfo? {
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(LAST_CHECK, 0L) < maxAgeMs) return cached()
+        prefs.edit().putLong(LAST_CHECK, now).apply()
+        val release = runCatching { JSONObject(get(LATEST_RELEASE).decodeToString()) }
+            .getOrElse { Log.w(Axon.TAG, "Update check failed", it); return cached() }
+        val version = release.optString("tag_name").removePrefix("v")
+        val assets = release.optJSONArray("assets")
+        val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
+            .firstOrNull { it.optString("name").endsWith(".apk") }
+            ?.optString("browser_download_url").orEmpty()
+        val update = if (apk.startsWith("https://") && Versions.isNewer(version, BuildConfig.VERSION_NAME)) UpdateInfo(version, apk) else null
+        prefs.edit().putString(KNOWN_VERSION, update?.version).putString(KNOWN_URL, update?.apkUrl).apply()
+        return update
+    }
+
+    private fun cached(): UpdateInfo? {
+        val version = prefs.getString(KNOWN_VERSION, null) ?: return null
+        val url = prefs.getString(KNOWN_URL, null) ?: return null
+        return if (Versions.isNewer(version, BuildConfig.VERSION_NAME)) UpdateInfo(version, url) else null
+    }
+
+    /** Whether the user already said "Later" to this version (the settings entry stays). */
+    fun postponed(version: String): Boolean = prefs.getString(POSTPONED, null) == version
+
+    fun postpone(version: String) = prefs.edit().putString(POSTPONED, version).apply()
+
+    /** Whether Android allows this app to install packages; if not, the user has to allow it once in settings. */
+    fun canInstall(): Boolean = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+
+    /** Downloads the APK and hands it to the package installer. Returns "" when the installer took over, otherwise the reason. */
+    fun install(update: UpdateInfo): String {
+        val file = File(context.cacheDir, "update.apk")
+        try {
+            file.writeBytes(get(update.apkUrl))
+            // Only a newer build of this app; the installer itself checks the signature.
+            val archive = context.packageManager.getPackageArchiveInfo(file.path, 0) ?: return "The download is not an APK."
+            if (archive.packageName != context.packageName) return "The download is a different app."
+            if (PackageInfoCompat.getLongVersionCode(archive) <= BuildConfig.VERSION_CODE) return "The download is not newer."
+            val installer = context.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                .apply { setAppPackageName(context.packageName) }
+            val sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                session.openWrite("axon-launcher.apk", 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val status = PendingIntent.getBroadcast(context, sessionId, Intent(context, UpdateReceiver::class.java), flags)
+                session.commit(status.intentSender)
+            }
+            return ""
+        } catch (e: Exception) {
+            Log.w(Axon.TAG, "Update failed", e)
+            return "The update could not be installed."
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun get(url: String): ByteArray {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        return try {
+            connection.connectTimeout = 8000
+            connection.readTimeout = 30000
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("User-Agent", "AxonLauncher/${BuildConfig.VERSION_NAME}")
+            if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
+            connection.inputStream.use { it.readBytes() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        private const val LATEST_RELEASE = "https://api.github.com/repos/axon05/axon-launcher/releases/latest"
+        const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+        private const val LAST_CHECK = "updateLastCheck"
+        private const val KNOWN_VERSION = "updateVersion"
+        private const val KNOWN_URL = "updateUrl"
+        private const val POSTPONED = "updatePostponed"
+    }
+}
+
+/** Status of an update install: shows Android's confirmation screen when it asks for one. */
+class UpdateReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let {
+                    runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        .onFailure { e -> Log.w(Axon.TAG, "Could not show the install confirmation", e) }
+                }
+            PackageInstaller.STATUS_SUCCESS -> Log.i(Axon.TAG, "Update installed")
+            else -> Log.w(Axon.TAG, "Update not installed ($status): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+        }
+    }
+}
