@@ -5,6 +5,7 @@ import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.KeyEvent
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
 import android.content.Intent
@@ -169,7 +170,7 @@ class HomeActivity : ComponentActivity() {
 
         setContent {
             LauncherApp(
-                state = if (demo) demoState(state) else state,
+                state = present(state),
                 appArt = appArt,
                 sounds = sounds,
                 onLaunchEntry = ::launchEntry,
@@ -252,6 +253,7 @@ class HomeActivity : ComponentActivity() {
                 onPostponeUpdate = ::postponeUpdate,
                 onCheckUpdate = ::checkUpdateNow,
                 onOpenUpdate = ::openUpdateScreen,
+                onDeveloperAction = ::developerAction,
                 onOpenPreviousLauncher = {
                     state = state.copy(overlay = Overlay.None)
                     showIfError(catalog.openPreviousLauncher())
@@ -513,6 +515,11 @@ class HomeActivity : ComponentActivity() {
 
     /** Player actions: "toggle", "next", "prev", "open" (the playing app). */
     private fun mediaAction(cmd: String) {
+        // Test media (developer tools) only exists on screen: play/pause flips it, nothing reaches a real session.
+        devOverrides.testMedia?.let { media ->
+            if (cmd == "toggle") devOverrides = devOverrides.copy(testMedia = media.copy(playing = !media.playing, readAt = android.os.SystemClock.elapsedRealtime()))
+            return
+        }
         // Open the playing app like from its tile. Casts have no app on the TV, so use the session's own activity.
         val np = state.nowPlaying
         if (cmd == "open" && np != null && !np.cast) {
@@ -731,6 +738,16 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun selectProfile(profile: ProfileUi) {
+        // Test accounts (developer tools) switch only on screen.
+        if (profile.account.startsWith(DevOverrides.TEST_ACCOUNT_PREFIX)) {
+            val index = devOverrides.testProfiles?.indexOfFirst { it.account == profile.account } ?: -1
+            state = state.copy(overlay = Overlay.None)
+            if (index >= 0 && index != devOverrides.activeTestProfile) {
+                devOverrides = devOverrides.copy(activeTestProfile = index)
+                showProfileSwitchTransition(profile)
+            }
+            return
+        }
         val alreadyActive = profile.account.equals(state.profile.account, ignoreCase = true)
         state = state.copy(overlay = Overlay.None)
         if (alreadyActive) return
@@ -828,6 +845,182 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    // ---- Developer tools (docs/DEVELOPERS.md) ----
+
+    /** Test values laid over the real state; kept in memory only, so a restart shows real data again. */
+    private var devOverrides by mutableStateOf(DevOverrides())
+    /** Developer menu unlocked (About > version pressed five times, or adb). */
+    private var developer by mutableStateOf(false)
+    private var keyLog by mutableStateOf(emptyList<String>())
+    private val aboutTaps = ArrayDeque<Long>()
+
+    /** What the interface shows: the real state with the demo view and developer test values on top. */
+    private fun present(s: LauncherState): LauncherState {
+        val shown = devOverrides.applyTo(if (demo) demoState(s) else s)
+        return shown.copy(developer = developer, keyLog = keyLog, devInfo = if (s.overlay == Overlay.Developer) devInfo() else emptyList())
+    }
+
+    private fun devInfo(): List<Pair<String, String>> = listOf(
+        "Version" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        "Device" to "${Build.MANUFACTURER} ${Build.MODEL}",
+        "Home button service" to if (KeyRemapService.isEnabled(this)) "connected" else "not connected",
+        "Media listener" to if (MediaBridge.listenerConnected) "connected" else "not connected",
+        "Apps / inputs" to "${state.allEntries.count { it.kind == CatalogEntry.KIND_APP }} / ${state.inputs.size}",
+        "Update" to (state.update?.let { "${it.version} available" } ?: if (state.updateCheck == UpdateCheck.FAILED) "check failed" else "up to date"),
+        "Language / region" to "${resources.configuration.locales[0].toLanguageTag()} / ${android.content.res.Resources.getSystem().configuration.locales[0].country}",
+    )
+
+    private fun applyDeveloper(on: Boolean) {
+        developer = on
+        getSharedPreferences(Axon.PREFS, MODE_PRIVATE).edit().putBoolean(DEVELOPER, on).apply()
+    }
+
+    /** One entry point for the developer menu and the adb commands. */
+    private fun developerAction(action: String) {
+        val d = devOverrides
+        when (action) {
+            "about" -> state = state.copy(overlay = Overlay.About)
+            "aboutTap" -> {
+                // Five presses within two seconds unlock the developer menu.
+                val now = android.os.SystemClock.uptimeMillis()
+                aboutTaps.addLast(now)
+                while (aboutTaps.isNotEmpty() && now - aboutTaps.first() > 2000L) aboutTaps.removeFirst()
+                if (aboutTaps.size >= 5) {
+                    aboutTaps.clear()
+                    applyDeveloper(true)
+                    state = state.copy(overlay = Overlay.Developer)
+                }
+            }
+            "open" -> if (developer) state = state.copy(overlay = Overlay.Developer)
+            "demo" -> applyDemo(!demo)
+            "testProfiles" -> devOverrides = d.copy(testProfiles = if (d.testProfiles == null) DevOverrides.testProfiles() else null, activeTestProfile = 0)
+            "testMedia" -> devOverrides = d.copy(testMedia = if (d.testMedia == null) DevOverrides.testMedia() else null)
+            "testApps" -> devOverrides = d.copy(testApps = if (d.testApps > 0) 0 else 20)
+            "testInputs" -> devOverrides = d.copy(testInputs = if (d.testInputs > 0) 0 else 3)
+            "lowBattery" -> devOverrides = d.copy(remoteBattery = if (d.remoteBattery == null) 12 else null)
+            "network" -> devOverrides = d.copy(network = when (d.network) {
+                null -> NetworkKind.WIFI
+                NetworkKind.WIFI -> NetworkKind.ETHERNET
+                NetworkKind.ETHERNET -> NetworkKind.NONE
+                NetworkKind.NONE -> null
+            })
+            "clock" -> devOverrides = d.copy(clock = if (d.clock == null) "9:41" else null)
+            "grid" -> devOverrides = d.copy(grid = !d.grid)
+            "fps" -> devOverrides = d.copy(fps = !d.fps)
+            "keys" -> { devOverrides = d.copy(keyOverlay = !d.keyOverlay); keyLog = emptyList() }
+            "rtl" -> devOverrides = d.copy(rtl = !d.rtl)
+            "fontScale" -> devOverrides = d.copy(fontScale = if (d.fontScale > 1f) 1f else 1.3f)
+            "offlineSearch" -> { devOverrides = d.copy(offlineSearch = !d.offlineSearch); ContentSearch.simulateOffline = devOverrides.offlineSearch }
+            "simulateUpdate" -> simulateUpdate()
+            "simulateUpdateFailure" -> state = state.copy(update = null, updateCheck = UpdateCheck.FAILED)
+            "trimMemory" -> @Suppress("DEPRECATION") onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+            "checkUpdate" -> checkUpdateNow()
+            "rebind" -> { KeyRemapService.ensureBound(this); MediaBridge.ensureListener(this); MediaBridge.refreshSessions(force = true) }
+            "permissions" -> recheckPermissions()
+            "clearHistory" -> { prefs.searchHistory = emptyList(); state = state.copy(searchHistory = emptyList()) }
+            "clearUsage" -> { prefs.clearUsage(); state = state.copy(lastUsed = emptyMap()); reloadCatalogAsync() }
+            "dumpState" -> dumpState()
+            "resetDev" -> { devOverrides = DevOverrides(); ContentSearch.simulateOffline = false; applyDemo(false); keyLog = emptyList() }
+            "disable" -> { developerAction("resetDev"); applyDeveloper(false); state = state.copy(overlay = Overlay.None) }
+            else -> Log.w(Axon.TAG, "Unknown developer action: $action")
+        }
+    }
+
+    private fun applyDemo(on: Boolean) {
+        demo = on
+        getSharedPreferences(Axon.PREFS, MODE_PRIVATE).edit().putBoolean(DEMO, on).apply()
+    }
+
+    /** Writes the visible state to the log (adb logcat -s AxonLauncher). */
+    private fun dumpState() {
+        val s = present(state)
+        val lines = listOf(
+            "version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            "screen ${s.screen}, overlay ${s.overlay::class.simpleName}, homeMode ${s.homeMode}, theme ${s.themeMode}",
+            "apps ${s.allEntries.size}, home row ${s.homeEntries.joinToString { it.appId }}",
+            "profile ${s.profile.name.ifBlank { "-" }} (${s.profiles.size} profiles)",
+            "player ${s.nowPlaying?.let { "${it.title} / ${it.appName} playing=${it.playing}" } ?: "-"}",
+            "network ${s.network}, batteries ${s.batteries.joinToString { "${it.kind}:${it.level}" }}",
+            "update ${s.update?.version ?: "-"}, check ${s.updateCheck}, updating ${s.updating}",
+            "services key=${KeyRemapService.isEnabled(this)} media=${MediaBridge.listenerConnected}",
+            "demo $demo, dev $devOverrides",
+        )
+        for (line in lines) Log.i(Axon.TAG, "State: $line")
+    }
+
+    /** Key log for the developer overlay: every remote button that reaches the launcher. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (devOverrides.keyOverlay && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            keyLog = (keyLog + KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")).takeLast(6)
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** adb extras for the developer tools; see docs/DEVELOPERS.md. */
+    private fun developerExtras(intent: Intent) {
+        if (intent.hasExtra("developer")) applyDeveloper(intent.getBooleanExtra("developer", false))
+        intent.getStringExtra("open")?.let { screen ->
+            when (screen) {
+                "home" -> state = state.copy(screen = Screen.HOME, overlay = Overlay.None)
+                "search" -> openSearch()
+                "allApps" -> state = state.copy(screen = Screen.ALL_APPS, overlay = Overlay.None)
+                "settings" -> handleSystemAction(SystemAction.SETTINGS)
+                "profiles" -> openProfileSwitcher()
+                "inputs" -> state = state.copy(overlay = Overlay.Inputs)
+                "about" -> developerAction("about")
+                "developer" -> { applyDeveloper(true); developerAction("open") }
+                "update" -> if (state.update != null) openUpdateScreen() else simulateUpdate()
+            }
+        }
+        intent.getStringExtra("testProfiles")?.let { v ->
+            devOverrides = devOverrides.copy(
+                testProfiles = if (v == "off") null else DevOverrides.testProfiles(if (v.isBlank() || v == "on") DevOverrides.TEST_NAMES else v.split(',')),
+                activeTestProfile = 0,
+            )
+        }
+        intent.getStringExtra("testMedia")?.let { v ->
+            devOverrides = devOverrides.copy(testMedia = when (v) {
+                "off" -> null
+                "", "on" -> DevOverrides.testMedia()
+                else -> v.split('|').let { DevOverrides.testMedia(title = it[0], artist = it.getOrElse(1) { "" }) }
+            })
+        }
+        if (intent.hasExtra("remoteBattery")) devOverrides = devOverrides.copy(remoteBattery = intent.getIntExtra("remoteBattery", -1).takeIf { it in 0..100 })
+        intent.getStringExtra("network")?.let { v ->
+            devOverrides = devOverrides.copy(network = when (v) { "wifi" -> NetworkKind.WIFI; "ethernet" -> NetworkKind.ETHERNET; "none" -> NetworkKind.NONE; else -> null })
+        }
+        intent.getStringExtra("clock")?.let { v -> devOverrides = devOverrides.copy(clock = v.takeIf { it != "off" && it.contains(':') }) }
+        if (intent.hasExtra("testApps")) devOverrides = devOverrides.copy(testApps = intent.getIntExtra("testApps", 0).coerceIn(0, 200))
+        if (intent.hasExtra("testInputs")) devOverrides = devOverrides.copy(testInputs = intent.getIntExtra("testInputs", 0).coerceIn(0, 8))
+        if (intent.hasExtra("grid")) devOverrides = devOverrides.copy(grid = intent.getBooleanExtra("grid", false))
+        if (intent.hasExtra("fps")) devOverrides = devOverrides.copy(fps = intent.getBooleanExtra("fps", false))
+        if (intent.hasExtra("keys")) devOverrides = devOverrides.copy(keyOverlay = intent.getBooleanExtra("keys", false))
+        if (intent.hasExtra("rtl")) devOverrides = devOverrides.copy(rtl = intent.getBooleanExtra("rtl", false))
+        if (intent.hasExtra("fontScale")) devOverrides = devOverrides.copy(fontScale = intent.getFloatExtra("fontScale", 1f).coerceIn(0.5f, 2f))
+        if (intent.hasExtra("offlineSearch")) {
+            devOverrides = devOverrides.copy(offlineSearch = intent.getBooleanExtra("offlineSearch", false))
+            ContentSearch.simulateOffline = devOverrides.offlineSearch
+        }
+        intent.getStringExtra("theme")?.let { v ->
+            val next = if (v == "light") ThemeMode.LIGHT else ThemeMode.DARK
+            prefs.themeMode = next; applyWindowBackground(next); state = state.copy(themeMode = next)
+        }
+        if (intent.hasExtra("sounds")) {
+            val on = intent.getBooleanExtra("sounds", true)
+            prefs.soundsEnabled = on; sounds.enabled = on; state = state.copy(soundsEnabled = on)
+        }
+        intent.getStringExtra("homeMode")?.let { v ->
+            val want = if (v == "recent") HomeMode.RECENT else HomeMode.CLASSIC
+            if (want != state.homeMode) toggleHomeMode()
+        }
+        // Plain triggers: --ez <name> true
+        for (name in listOf("simulateUpdateFailure", "checkUpdate", "rebind", "clearHistory", "clearUsage", "trimMemory", "dumpState", "resetDev")) {
+            if (intent.getBooleanExtra(name, false)) developerAction(name)
+        }
+        if (intent.getBooleanExtra("resetPermissions", false)) developerAction("permissions")
+    }
+
     private fun demoState(s: LauncherState): LauncherState = s.copy(
         demo = true,
         // Popular apps first, in a fixed order.
@@ -841,6 +1034,7 @@ class HomeActivity : ComponentActivity() {
         val raw = getSharedPreferences(Axon.PREFS, MODE_PRIVATE)
         ProfileSlice.DEBUG = raw.getBoolean(DEBUG, false)
         demo = raw.getBoolean(DEMO, false)
+        developer = raw.getBoolean(DEVELOPER, false)
     }
 
     /**
@@ -863,10 +1057,8 @@ class HomeActivity : ComponentActivity() {
             }
             // `--ez simulateUpdate true`: shows the update window with a made-up version (see simulateUpdate()).
             if (intent.getBooleanExtra("simulateUpdate", false)) simulateUpdate()
-            if (intent.hasExtra("demo")) {
-                demo = intent.getBooleanExtra("demo", false)
-                rawPrefs.edit().putBoolean(DEMO, demo).apply()
-            }
+            if (intent.hasExtra("demo")) applyDemo(intent.getBooleanExtra("demo", false))
+            developerExtras(intent)
             // Puts these apps at the front of the home row, in this order.
             intent.getStringExtra("front")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.let { ids ->
                 val now = System.currentTimeMillis()
@@ -903,6 +1095,7 @@ class HomeActivity : ComponentActivity() {
 
         const val DEBUG = "debug"
         private const val DEMO = "demo"
+        private const val DEVELOPER = "developer"
         const val ACTION_CONFIG = "app.axon.launcher.action.CONFIG"
         const val OPEN_SEARCH = "openSearch"
         /** Hide a paused player after this long without playback. */
