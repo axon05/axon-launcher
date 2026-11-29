@@ -94,6 +94,9 @@ class LauncherPrefs(private val context: Context) {
 
     fun moveToFront(appId: String): Map<String, Long> = recordLaunch(appId)
 
+    /** Forgets when apps were last opened (developer tools). */
+    fun clearUsage() = prefs.edit().putString(scoped(KEY_LAST_USED), "{}").apply()
+
     companion object {
         private const val KEY_ACTIVE_PROFILE = "activeProfileAccount"
         private const val KEY_THEME = "themeMode"
