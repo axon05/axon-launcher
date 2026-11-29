@@ -95,6 +95,18 @@ object AppOrder {
         return pinned.toMutableList().apply { removeAt(from); add(to, appId) }
     }
 
+    /** [entries] without the hidden apps. HDMI inputs can't be hidden. */
+    fun withoutHidden(entries: List<CatalogEntry>, hidden: Collection<String>): List<CatalogEntry> =
+        if (hidden.isEmpty()) entries else entries.filter { it.kind != CatalogEntry.KIND_APP || it.appId !in hidden }
+
+    /** Only the hidden apps of [entries], in the same order. */
+    fun onlyHidden(entries: List<CatalogEntry>, hidden: Collection<String>): List<CatalogEntry> =
+        if (hidden.isEmpty()) emptyList() else entries.filter { it.kind == CatalogEntry.KIND_APP && it.appId in hidden }
+
+    /** Hides or shows [appId] again. */
+    fun toggleHidden(hidden: List<String>, appId: String): List<String> =
+        if (appId in hidden) hidden - appId else hidden + appId
+
     fun parseIds(json: String?): List<String> = try {
         if (json.isNullOrBlank()) emptyList()
         else org.json.JSONArray(json).let { a -> (0 until a.length()).map { a.getString(it) }.filter { it.isNotBlank() }.distinct() }
