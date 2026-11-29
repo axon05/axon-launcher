@@ -106,5 +106,11 @@
     <string name="about_source">Kod źródłowy</string>
     <string name="about_licenses">Licencje</string>
     <string name="about_data">Dane filmów i seriali</string>
+    <string name="accent_title">Kolor akcentu</string>
+    <string name="accent_cyan">Cyjan</string>
+    <string name="accent_violet">Fioletowy</string>
+    <string name="accent_green">Zielony</string>
+    <string name="accent_orange">Pomarańczowy</string>
+    <string name="accent_rose">Różowy</string>
     <string name="key_service_description">Ustawia Axon Launcher jako ekran główny Google TV: przycisk Home i ekran główny Google TV po włączeniu prowadzą do Axon Launcher. Opcjonalnie przycisk Asystenta otwiera wyszukiwanie, a przypisane przyciski otwierają aplikacje. Pozostałe przyciski działają bez zmian. Po wyszukiwaniu w Axon wpisuje frazę w wybranej aplikacji; tylko w tym celu i tylko w tej aplikacji na chwilę odczytuje ekran. Poza tym widzi tylko, która aplikacja jest na wierzchu. Niczego nie zapisuje ani nie wysyła.</string>
 </resources>
