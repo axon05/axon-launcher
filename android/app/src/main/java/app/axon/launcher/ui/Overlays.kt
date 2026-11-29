@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Visibility
@@ -168,6 +169,8 @@ private fun ActionItem(
     supporting: String? = null,
     danger: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    /** Replaces the icon, e.g. with a drawn flag. */
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -182,7 +185,7 @@ private fun ActionItem(
     ListItem(
         headlineContent = { Text(label, style = MaterialTheme.typography.titleMedium) },
         supportingContent = supporting?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
-        leadingContent = { Icon(icon, contentDescription = null) },
+        leadingContent = leading ?: { Icon(icon, contentDescription = null) },
         trailingContent = trailing,
         colors = ListItemDefaults.colors(
             containerColor = when {
@@ -468,6 +471,9 @@ fun AboutPanel(
 ) {
     val firstFocus = remember { FocusRequester() }
     val version = app.axon.launcher.BuildConfig.VERSION_NAME
+    var showQr by remember { mutableStateOf(false) }
+    if (!visible) showQr = false
+    if (showQr) SourceCodeQrDialog(sounds) { showQr = false }
     SidePanel(visible = visible, width = 480.dp) {
         LaunchedEffect(visible) { if (visible) runCatching { firstFocus.requestFocus() } }
         PanelHeader(stringResource(R.string.about_title))
@@ -477,8 +483,17 @@ fun AboutPanel(
                 "Axon Launcher", Icons.Rounded.Info, sounds, onVersionTap, Modifier.focusRequester(firstFocus),
                 supporting = stringResource(R.string.about_version, version, app.axon.launcher.BuildConfig.VERSION_CODE),
             )
-            ActionItem(stringResource(R.string.about_made_by), Icons.Rounded.Person, sounds, {}, supporting = "axon05 · github.com/axon05")
-            ActionItem(stringResource(R.string.about_source), Icons.Rounded.Code, sounds, {}, supporting = "github.com/axon05/axon-launcher")
+            ActionItem(
+                stringResource(R.string.about_made_by, "axon05"), Icons.Rounded.Person, sounds, {},
+                supporting = "github.com/axon05",
+                leading = { PrideFlag() },
+            )
+            // Shows a QR code to open the source code on a phone.
+            ActionItem(
+                stringResource(R.string.about_source), Icons.Rounded.Code, sounds, { showQr = true },
+                supporting = "github.com/axon05/axon-launcher",
+                trailing = { Icon(Icons.Rounded.QrCode2, contentDescription = null) },
+            )
             if (developer) {
                 ActionItem("Developer options", Icons.Rounded.DeveloperMode, sounds, onOpenDeveloper, supporting = "Test data, overlays and simulations")
             }
