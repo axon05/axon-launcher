@@ -100,5 +100,11 @@
     <string name="update_checking">Denetleniyor …</string>
     <string name="update_check_failed">GitHub\'a şu anda ulaşılamıyor</string>
     <string name="update_whats_new">Yenilikler</string>
+    <string name="about_title">Axon Launcher hakkında</string>
+    <string name="about_version">Sürüm %1$s (%2$d)</string>
+    <string name="about_made_by">Geliştiren</string>
+    <string name="about_source">Kaynak kodu</string>
+    <string name="about_licenses">Lisanslar</string>
+    <string name="about_data">Film ve dizi verileri</string>
     <string name="key_service_description">Axon Launcher\'ı Google TV\'nin ana ekranı yapar: Ana ekran tuşu ve açılıştaki Google TV ana ekranı Axon Launcher\'a yönlendirir. İsteğe bağlı olarak Asistan tuşu aramayı açar, atanmış tuşlar uygulamaları açar. Diğer tuşlar değişmez. Axon\'da aramadan sonra terimi seçilen uygulamaya yazar; yalnızca bunun için ve yalnızca o uygulamada ekranı kısaca okur. Bunun dışında yalnızca öndeki uygulamayı görür. Hiçbir şey kaydetmez veya göndermez.</string>
 </resources>
