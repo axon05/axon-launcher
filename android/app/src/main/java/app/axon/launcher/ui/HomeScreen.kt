@@ -379,7 +379,7 @@ fun HomeScreen(
         TopBar(
             profile = state.profile,
             fixedTime = state.dev.clock ?: if (state.demo) "16:20" else null,
-            // Demo view: a fixed sunny 21°, so screenshots never show the real location's weather.
+            // Demo view: always a sunny 21°C, so screenshots never show the real location's weather.
             weather = when {
                 !state.weatherEnabled -> null
                 state.demo -> app.axon.launcher.WeatherNow(21, app.axon.launcher.WeatherKind.CLEAR, day = true)
