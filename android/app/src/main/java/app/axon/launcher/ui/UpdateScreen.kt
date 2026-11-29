@@ -1,0 +1,284 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package app.axon.launcher.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.axon.launcher.BuildConfig
+import app.axon.launcher.R
+import app.axon.launcher.UiSounds
+import app.axon.launcher.UpdateInfo
+import kotlinx.coroutines.launch
+
+/**
+ * Fullscreen update window, opened by the automatic offer and from the settings. Left: a turning cookie shape
+ * with the update icon, the versions and the main button. Right: the changelog. The button becomes a progress
+ * bar while downloading. Back does nothing; only Later closes it, and Later is gone while downloading.
+ */
+@Composable
+fun UpdateScreen(
+    visible: Boolean,
+    update: UpdateInfo?,
+    updating: Boolean,
+    progress: Float,
+    sounds: UiSounds,
+    onInstall: () -> Unit,
+    onLater: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible && update != null,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+            scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.96f),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+    ) {
+        val info = update ?: return@AnimatedVisibility
+        BackHandler(enabled = true) { }
+        val scheme = MaterialTheme.colorScheme
+        val type = MaterialTheme.typography
+        val installFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { installFocus.requestFocus() } }
+        Box(Modifier.fillMaxSize().background(scheme.surface)) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(48.dp),
+            ) {
+                // Left: what this is and the action.
+                Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    UpdateHero()
+                    Text(stringResource(R.string.update_title), style = type.displaySmallEmphasized, color = scheme.onSurface)
+                    VersionChips(BuildConfig.VERSION_NAME, info.version)
+                    Text(
+                        stringResource(R.string.update_text, info.version),
+                        style = type.bodyLarge,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus))
+                        if (!updating) LaterButton(sounds, onLater)
+                    }
+                }
+                // Right: the changelog.
+                Changelog(info.notes, Modifier.weight(0.58f).fillMaxHeight())
+            }
+        }
+    }
+}
+
+/** A large cookie shape turning slowly behind the update icon. */
+@Composable
+private fun UpdateHero() {
+    val scheme = MaterialTheme.colorScheme
+    val turn by rememberInfiniteTransition(label = "hero").animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart),
+        label = "turn",
+    )
+    Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(132.dp)
+                .graphicsLayer { rotationZ = turn }
+                .clip(MaterialShapes.Cookie9Sided.toShape())
+                .background(scheme.primaryContainer),
+        )
+        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(56.dp))
+    }
+}
+
+/** Installed version -> new version, as two pills. */
+@Composable
+private fun VersionChips(current: String, next: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Pill(current, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Pill(next, scheme.primary, scheme.onPrimary)
+    }
+}
+
+@Composable
+private fun Pill(text: String, container: Color, content: Color) {
+    Box(Modifier.clip(CircleShape).background(container).padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Text(text, style = MaterialTheme.typography.titleMediumEmphasized, color = content)
+    }
+}
+
+/**
+ * The main button. At rest a primary pill that grows a little when focused; while downloading it fills from the
+ * left with the progress and shows the percentage.
+ */
+@Composable
+private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, onInstall: () -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (focused) 1.05f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "scale")
+    val shown by animateFloatAsState(progress, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "progress")
+    val label = if (updating) "${stringResource(R.string.update_downloading)} ${(progress * 100).toInt()} %"
+    else stringResource(R.string.update_install)
+    Box(
+        modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .height(64.dp)
+            .width(300.dp)
+            .clip(CircleShape)
+            .background(if (updating) scheme.surfaceContainerHighest else scheme.primary)
+            .drawBehind { if (updating) drawRect(scheme.primary, size = size.copy(width = size.width * shown)) }
+            .onPreviewKeyEvent { e ->
+                val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                if (ok && e.type == KeyEventType.KeyUp && !updating) { sounds.playSelect(); onInstall() }
+                ok
+            }
+            .focusable(interactionSource = interaction),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = if (!updating || shown >= 0.5f) scheme.onPrimary else scheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun LaterButton(sounds: UiSounds, onLater: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Box(
+        Modifier
+            .height(64.dp)
+            .clip(CircleShape)
+            .background(if (focused) scheme.secondaryContainer else Color.Transparent)
+            .onPreviewKeyEvent { e ->
+                val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                if (ok && e.type == KeyEventType.KeyUp) { sounds.playBack(); onLater() }
+                ok
+            }
+            .focusable(interactionSource = interaction)
+            .padding(horizontal = 28.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.later),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (focused) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * The changelog in a large rounded card. "# " lines are headings, "• " lines bullets. While focused, up and down
+ * scroll it; at the ends focus moves on.
+ */
+@Composable
+private fun Changelog(notes: String, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(if (focused) scheme.surfaceContainerHigh else scheme.surfaceContainerLow)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionDown -> if (scroll.value < scroll.maxValue) { scope.launch { scroll.animateScrollBy(160f) }; true } else false
+                    Key.DirectionUp -> if (scroll.value > 0) { scope.launch { scroll.animateScrollBy(-160f) }; true } else false
+                    else -> false
+                }
+            }
+            .focusable()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).clip(MaterialShapes.Sunny.toShape()).background(scheme.tertiaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(20.dp))
+            }
+            Text(stringResource(R.string.update_whats_new), style = type.titleLargeEmphasized, color = scheme.onSurface)
+        }
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (notes.isBlank()) {
+                Text(stringResource(R.string.update_settings_sub), style = type.bodyLarge, color = scheme.onSurfaceVariant)
+            }
+            for (line in notes.lines()) {
+                when {
+                    line.isBlank() -> Spacer(Modifier.height(6.dp))
+                    line.startsWith("# ") -> Text(line.removePrefix("# "), style = type.titleMediumEmphasized, color = scheme.primary)
+                    line.startsWith("• ") -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.padding(top = 9.dp).size(6.dp).clip(CircleShape).background(scheme.primary))
+                        Text(line.removePrefix("• "), style = type.bodyLarge, color = scheme.onSurfaceVariant)
+                    }
+                    else -> Text(line, style = type.bodyLarge, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
