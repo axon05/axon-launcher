@@ -88,5 +88,11 @@
     <string name="casting">Diffusion</string>
     <string name="choose_launcher">Choisir le lanceur par défaut</string>
     <string name="voice_prompt">Que voulez-vous regarder ?</string>
+    <string name="update_title">Mise à jour disponible</string>
+    <string name="update_text">Axon Launcher %1$s est prêt à être installé. Le lanceur revient ensuite tout seul.</string>
+    <string name="update_install">Mettre à jour</string>
+    <string name="update_downloading">Téléchargement …</string>
+    <string name="update_settings">Mettre à jour vers %1$s</string>
+    <string name="update_settings_sub">Télécharger et installer la nouvelle version</string>
     <string name="key_service_description">Fait d\'Axon Launcher l\'écran d\'accueil de Google TV : le bouton Accueil et l\'accueil de Google TV au démarrage mènent à Axon Launcher. En option, le bouton Assistant ouvre la recherche et les boutons attribués ouvrent des applis. Les autres boutons restent inchangés. Après une recherche dans Axon, il saisit le terme dans l\'appli choisie ; uniquement pour cela et dans cette appli, il lit brièvement l\'écran. Sinon, il ne voit que l\'appli au premier plan. Il n\'enregistre ni n\'envoie rien.</string>
 </resources>
