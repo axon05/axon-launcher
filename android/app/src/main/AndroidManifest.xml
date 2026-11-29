@@ -4,6 +4,8 @@
 
     <!-- Search: films and series from all streaming services (catalogue and posters from JustWatch). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installs new releases of the launcher itself; the user confirms every install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Wi-Fi status indicator in the top bar. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Battery levels of connected Bluetooth headphones in the footer ("Nearby devices"). -->
@@ -90,6 +92,11 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Result of an update install (shows the system confirmation). -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".BootReceiver"
