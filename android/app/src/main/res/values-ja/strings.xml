@@ -88,5 +88,11 @@
     <string name="casting">キャスト中</string>
     <string name="choose_launcher">デフォルトのランチャーを選択</string>
     <string name="voice_prompt">何を見ますか？</string>
+    <string name="update_title">アップデートがあります</string>
+    <string name="update_text">Axon Launcher %1$s をインストールできます。その後、ランチャーは自動で戻ります。</string>
+    <string name="update_install">アップデート</string>
+    <string name="update_downloading">ダウンロード中 …</string>
+    <string name="update_settings">%1$s にアップデート</string>
+    <string name="update_settings_sub">新しいバージョンをダウンロードしてインストール</string>
     <string name="key_service_description">Axon Launcher を Google TV のホーム画面にします。ホームボタンと起動時の Google TV ホームは Axon Launcher に移動します。アシスタントボタンで検索を開いたり、割り当てたボタンでアプリを開いたりできます。その他のボタンはそのままです。Axon で検索した後、選んだアプリに検索語を入力します。そのためだけに、そのアプリ内でのみ画面を短時間読み取ります。それ以外は前面のアプリだけを確認します。何も保存・送信しません。</string>
 </resources>
