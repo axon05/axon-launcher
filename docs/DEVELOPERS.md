@@ -75,6 +75,46 @@ connected, the app count, the update state and the language and region. Below th
 | Simulations | Update with fake download, failed update check, offline search, low memory |
 | Maintenance | Check for updates now, reconnect services, ask for permissions again, clear search history, reset usage order, write state to the log, turn off all test values, hide the menu |
 
+### Every menu entry over ADB
+
+Each entry of the developer menu can also be run over ADB, exactly like pressing it in the menu (switches
+toggle):
+
+```bash
+adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
+```
+
+| Menu entry | `<entry>` | Same as |
+|---|---|---|
+| Demo view | `demo` | `--ez demo true` / `false` |
+| Test accounts | `testProfiles` | `--es testProfiles on` / `off` |
+| Test media | `testMedia` | `--es testMedia on` / `off` |
+| Test apps | `testApps` | `--ei testApps 20` / `0` |
+| Test inputs | `testInputs` | `--ei testInputs 3` / `0` |
+| Low remote battery | `lowBattery` | `--ei remoteBattery 12` / `-1` |
+| Network | `network` (next type) | `--es network wifi` |
+| Fixed clock | `clock` | `--es clock 9:41` / `off` |
+| Alignment grid | `grid` | `--ez grid true` |
+| Frame rate | `fps` | `--ez fps true` |
+| Key log | `keys` | `--ez keys true` |
+| Right to left | `rtl` | `--ez rtl true` |
+| Large text | `fontScale` | `--ef fontScale 1.3` |
+| Simulate an update | `simulateUpdate` | `--ez simulateUpdate true` |
+| Simulate a failed update check | `simulateUpdateFailure` | `--ez simulateUpdateFailure true` |
+| Search offline | `offlineSearch` | `--ez offlineSearch true` |
+| Simulate low memory | `trimMemory` | `--ez trimMemory true` |
+| Check for updates now | `checkUpdate` | `--ez checkUpdate true` |
+| Reconnect services | `rebind` | `--ez rebind true` |
+| Ask for permissions again | `permissions` | `--ez resetPermissions true` |
+| Clear search history | `clearHistory` | `--ez clearHistory true` |
+| Reset usage order | `clearUsage` | `--ez clearUsage true` |
+| Write state to the log | `dumpState` | `--ez dumpState true` |
+| Turn off all test values | `resetDev` | `--ez resetDev true` |
+| Hide developer options | `disable` | turns off all test values, then `--ez developer false` |
+| Open the developer menu | `open` | `--es open developer` |
+
+An unknown entry is ignored and logged.
+
 Test values only change what the screen shows. Test accounts, media, apps and inputs never reach Google TV, a
 media session or the app list on the TV, and a restart of the launcher shows the real data again (only the
 demo view and the unlocked menu are remembered).
@@ -130,6 +170,7 @@ Several extras can be combined in one call.
 | `--es theme light` | `light` or `dark`. |
 | `--es accent violet` | Accent colour: `cyan`, `violet`, `green`, `orange` or `rose`. |
 | `--ez sounds false` | Interface sounds on or off. |
+| `--ez weather false` | Weather next to the clock on or off. |
 | `--es homeMode recent` | `recent` (sorted by use) or `classic` (custom layout). |
 | `--ez developer true` | Unlocks the developer menu (`false` hides it). |
 
