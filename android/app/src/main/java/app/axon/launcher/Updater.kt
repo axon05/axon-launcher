@@ -14,8 +14,31 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** A newer release on GitHub and where to download its APK. */
-data class UpdateInfo(val version: String, val apkUrl: String)
+/** A newer release on GitHub, where to download its APK, and what's new (plain text, see [ReleaseNotes]). */
+data class UpdateInfo(val version: String, val apkUrl: String, val notes: String = "")
+
+/**
+ * Turns a release description (Markdown) into plain lines for the TV. Only the part above the first "---" line
+ * is shown; install hints and checksums go below it. "## " lines become headings, "- " lines bullets.
+ * No Android types, so it's unit tested.
+ */
+object ReleaseNotes {
+    fun forTv(markdown: String): String =
+        markdown.replace("\r", "")
+            .substringBefore("\n---")
+            .lines()
+            .map { it.trim() }
+            .map { line ->
+                line.replace(Regex("\\[([^\\]]+)\\]\\([^)]*\\)"), "$1")   // [text](url) -> text
+                    .replace("**", "").replace("__", "").replace("`", "")
+                    .replace(Regex("^[-*] "), "• ")
+                    .replace(Regex("^#+ "), "# ")
+            }
+            .dropWhile { it.isEmpty() }
+            .joinToString("\n")
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+}
 
 /** Compares release versions like "1.0.2" or "v1.1". No Android types, so it's unit tested. */
 object Versions {
@@ -58,15 +81,17 @@ class Updater(private val context: Context) {
         val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
             .firstOrNull { it.optString("name").endsWith(".apk") }
             ?.optString("browser_download_url").orEmpty()
-        val update = if (apk.startsWith("https://") && Versions.isNewer(version, BuildConfig.VERSION_NAME)) UpdateInfo(version, apk) else null
-        prefs.edit().putString(KNOWN_VERSION, update?.version).putString(KNOWN_URL, update?.apkUrl).apply()
+        val notes = ReleaseNotes.forTv(release.optString("body"))
+        val update = if (apk.startsWith("https://") && Versions.isNewer(version, BuildConfig.VERSION_NAME)) UpdateInfo(version, apk, notes) else null
+        prefs.edit().putString(KNOWN_VERSION, update?.version).putString(KNOWN_URL, update?.apkUrl).putString(KNOWN_NOTES, update?.notes).apply()
         return update
     }
 
     private fun cached(): UpdateInfo? {
         val version = prefs.getString(KNOWN_VERSION, null) ?: return null
         val url = prefs.getString(KNOWN_URL, null) ?: return null
-        return if (Versions.isNewer(version, BuildConfig.VERSION_NAME)) UpdateInfo(version, url) else null
+        val notes = prefs.getString(KNOWN_NOTES, null).orEmpty()
+        return if (Versions.isNewer(version, BuildConfig.VERSION_NAME)) UpdateInfo(version, url, notes) else null
     }
 
     /** Whether the user already said "Later" to this version (the settings entry stays). */
@@ -128,6 +153,7 @@ class Updater(private val context: Context) {
         private const val LAST_CHECK = "updateLastCheck"
         private const val KNOWN_VERSION = "updateVersion"
         private const val KNOWN_URL = "updateUrl"
+        private const val KNOWN_NOTES = "updateNotes"
         private const val POSTPONED = "updatePostponed"
     }
 }
