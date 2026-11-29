@@ -99,5 +99,6 @@
     <string name="update_version">Wersja %1$s</string>
     <string name="update_checking">Sprawdzanie …</string>
     <string name="update_check_failed">GitHub jest teraz niedostępny</string>
+    <string name="update_whats_new">Co nowego</string>
     <string name="key_service_description">Ustawia Axon Launcher jako ekran główny Google TV: przycisk Home i ekran główny Google TV po włączeniu prowadzą do Axon Launcher. Opcjonalnie przycisk Asystenta otwiera wyszukiwanie, a przypisane przyciski otwierają aplikacje. Pozostałe przyciski działają bez zmian. Po wyszukiwaniu w Axon wpisuje frazę w wybranej aplikacji; tylko w tym celu i tylko w tej aplikacji na chwilę odczytuje ekran. Poza tym widzi tylko, która aplikacja jest na wierzchu. Niczego nie zapisuje ani nie wysyła.</string>
 </resources>
