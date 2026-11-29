@@ -55,6 +55,8 @@ sealed interface Overlay {
     data object ProfileSwitcher : Overlay
     /** Prompt to enable the Home button service (Android has no system dialog for accessibility). */
     data object HomeButtonPrompt : Overlay
+    /** Offers a newer release once per version. */
+    data object UpdatePrompt : Overlay
 }
 
 data class ProfileUi(
@@ -77,6 +79,10 @@ data class LauncherState(
     val profiles: List<ProfileUi> = emptyList(),
     /** Demo mode: the clock is fixed at 16:20 (in the TV's time format). */
     val demo: Boolean = false,
+    /** A newer release on GitHub, or null. */
+    val update: app.axon.launcher.UpdateInfo? = null,
+    /** True while an update is downloading. */
+    val updating: Boolean = false,
     val network: NetworkKind = NetworkKind.NONE,
     val systemActions: List<SystemAction> = emptyList(),
     val screen: Screen = Screen.HOME,
