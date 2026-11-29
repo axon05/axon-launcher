@@ -329,23 +329,17 @@ fun SettingsSidePanel(
     onOpenPreviousLauncher: () -> Unit,
     onCheckPermissions: () -> Unit,
     update: app.axon.launcher.UpdateInfo? = null,
+    updateCheck: UpdateCheck = UpdateCheck.IDLE,
     onInstallUpdate: () -> Unit = {},
+    onCheckUpdate: () -> Unit = {},
 ) {
     val firstFocus = remember { FocusRequester() }
     SidePanel(visible = visible, width = 440.dp) {
         LaunchedEffect(visible) { if (visible) runCatching { firstFocus.requestFocus() } }
         PanelHeader(stringResource(R.string.sys_settings))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (update != null) {
-                ActionItem(
-                    stringResource(R.string.update_settings, update.version), Icons.Rounded.SystemUpdate, sounds, onInstallUpdate,
-                    Modifier.focusRequester(firstFocus),
-                    supporting = stringResource(R.string.update_settings_sub),
-                )
-            }
             ActionItem(
-                stringResource(R.string.set_tv), Icons.Rounded.Settings, sounds, onOpenTvSettings,
-                if (update == null) Modifier.focusRequester(firstFocus) else Modifier,
+                stringResource(R.string.set_tv), Icons.Rounded.Settings, sounds, onOpenTvSettings, Modifier.focusRequester(firstFocus),
                 supporting = stringResource(R.string.set_tv_sub),
             )
             ActionItem(
@@ -375,6 +369,23 @@ fun SettingsSidePanel(
                 supporting = stringResource(R.string.set_permissions_sub),
             )
             ActionItem(stringResource(R.string.set_previous), Icons.Rounded.Launch, sounds, onOpenPreviousLauncher)
+            // Always here: installs a known update, otherwise checks GitHub right now.
+            val version = app.axon.launcher.BuildConfig.VERSION_NAME
+            if (update != null) {
+                ActionItem(
+                    stringResource(R.string.update_settings, update.version), Icons.Rounded.SystemUpdate, sounds, onInstallUpdate,
+                    supporting = stringResource(R.string.update_settings_sub),
+                )
+            } else {
+                ActionItem(
+                    stringResource(R.string.update_check), Icons.Rounded.SystemUpdate, sounds, onCheckUpdate,
+                    supporting = when (updateCheck) {
+                        UpdateCheck.CHECKING -> stringResource(R.string.update_checking)
+                        UpdateCheck.FAILED -> stringResource(R.string.update_check_failed)
+                        UpdateCheck.IDLE -> stringResource(R.string.update_up_to_date, version)
+                    },
+                )
+            }
         }
     }
 }
