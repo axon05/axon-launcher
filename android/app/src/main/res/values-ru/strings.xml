@@ -88,5 +88,11 @@
     <string name="casting">Трансляция</string>
     <string name="choose_launcher">Выбрать лаунчер по умолчанию</string>
     <string name="voice_prompt">Что вы хотите посмотреть?</string>
+    <string name="update_title">Доступно обновление</string>
+    <string name="update_text">Axon Launcher %1$s готов к установке. После этого лаунчер вернётся сам.</string>
+    <string name="update_install">Обновить</string>
+    <string name="update_downloading">Загрузка …</string>
+    <string name="update_settings">Обновить до %1$s</string>
+    <string name="update_settings_sub">Скачать и установить новую версию</string>
     <string name="key_service_description">Делает Axon Launcher главным экраном Google TV: кнопка «Домой» и главный экран Google TV после включения ведут в Axon Launcher. По желанию кнопка Ассистента открывает поиск, а назначенные кнопки открывают приложения. Остальные кнопки работают как обычно. После поиска в Axon служба вводит запрос в выбранное приложение; только для этого и только в нём она кратко читает экран. В остальное время она видит лишь, какое приложение открыто. Ничего не сохраняет и не отправляет.</string>
 </resources>
