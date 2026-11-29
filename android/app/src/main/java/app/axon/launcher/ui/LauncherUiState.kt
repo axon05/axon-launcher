@@ -60,6 +60,10 @@ sealed interface Overlay {
     data object HomeButtonPrompt : Overlay
     /** Offers a newer release once per version. */
     data object UpdatePrompt : Overlay
+    /** Developer menu. */
+    data object Developer : Overlay
+    /** Version, credits and licenses. */
+    data object About : Overlay
 }
 
 data class ProfileUi(
@@ -117,4 +121,12 @@ data class LauncherState(
     val spokenSeq: Int = 0,
     /** Accessories with a battery level (remote, gamepads, headphones), for the footer. */
     val batteries: List<app.axon.launcher.DeviceBattery> = emptyList(),
+    /** Developer test values currently laid over this state. */
+    val dev: app.axon.launcher.DevOverrides = app.axon.launcher.DevOverrides(),
+    /** Developer menu unlocked. */
+    val developer: Boolean = false,
+    /** Last remote buttons, newest last (developer key overlay). */
+    val keyLog: List<String> = emptyList(),
+    /** Label -> value rows for the developer menu. */
+    val devInfo: List<Pair<String, String>> = emptyList(),
 )
