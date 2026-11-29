@@ -340,6 +340,7 @@ class HomeActivity : ComponentActivity() {
         // Ask for missing permissions once the home screen is visible (rejections are remembered).
         mainHandler.postDelayed({ continuePermissionFlow() }, 900L)
         KeyRemapService.ensureBound(this)
+        MediaBridge.ensureListener(this)
         profileSlice.refreshAsync()
         MediaBridge.refreshSessions()
         refreshNowPlaying()
