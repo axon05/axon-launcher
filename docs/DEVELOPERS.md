@@ -145,11 +145,30 @@ Several extras can be combined in one call.
 | `--ez dumpState true` | Writes the visible state (screen, apps, profile, player, network, update, services, test values) to the log. |
 | `--ez resetDev true` | Turns off every test value and the demo view. |
 
+### Backup and restore
+
+| Extras | What it does |
+|---|---|
+| `--ez exportConfig true` | Writes the settings to `/sdcard/Android/data/app.axon.launcher/files/axon-backup.json` and to the log. |
+| `--ez importConfig true` | Restores the settings from that file and restarts the home screen. |
+| `--es importJson '<json>'` | Restores the settings from the text itself. |
+
+A backup holds the home row, hidden apps, home mode, theme, accent colour, sounds, weather, the Home and
+Assistant button, remote buttons and input names. Usage, search history, the weather location and developer
+values are never included. To move the setup to another TV:
+
+```bash
+adb -s <old-tv> shell am broadcast -a app.axon.launcher.action.CONFIG --ez exportConfig true
+adb -s <old-tv> pull /sdcard/Android/data/app.axon.launcher/files/axon-backup.json
+adb -s <new-tv> push axon-backup.json /sdcard/Android/data/app.axon.launcher/files/
+adb -s <new-tv> shell am broadcast -a app.axon.launcher.action.CONFIG --ez importConfig true
+```
+
 ### Other commands
 
 | Extras | What it does |
 |---|---|
-| `--ez debug true` | Logs every window change and the key code of every remote button. `false` turns it off. |
+| `--ez debug true` | Logs every window change, the key code of every remote button and the city the weather was found for. `false` turns it off. |
 | `--es front <packages>` | Puts these apps at the front of the automatic home row, in this order. Example: `--es front com.netflix.ninja,com.google.android.youtube.tv` |
 | `--es searchIn <package> --es query <term>` | Runs an in-app search exactly like the search screen. Example: `--es searchIn com.spotify.tv.android --es query 'Queen'` |
 | `--es config '<json>'` | Renames HDMI inputs and assigns remote buttons, see below. |
@@ -182,6 +201,8 @@ Useful lines:
 | `Key service was not bound; re-enabled it` | Android left the service unbound after an update; it was reconnected. |
 | `Search typer: …` | Progress of typing a search term into another app. |
 | `Update check failed` / `Update installed` | Result of the update check and of an installation. |
+| `Weather: …` | Weather lookups: location from the IP address (with `--ez debug true`) and failures. |
+| `Backup: …` | Export and restore of the settings. |
 | `State: …` | Output of `--ez dumpState true` or **Write state to the log**. |
 
 ## Releases and automatic updates
@@ -232,6 +253,8 @@ android/app/src/main/java/app/axon/launcher/
   SearchTyper.kt           Types a search term into another app's search
   MediaNotificationService.kt  Media sessions for the player
   Updater.kt               Update check, download and installation
+  Weather.kt               Weather for the top bar (location from the IP address, Open-Meteo)
+  Backup.kt                Settings backup as JSON (unit tested)
   DevTools.kt              Developer test values laid over the state (unit tested)
   ui/                      Jetpack Compose screens (home, all apps, search, settings, about, developer menu,
                            update window, developer overlays)
