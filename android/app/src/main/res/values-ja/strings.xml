@@ -106,5 +106,11 @@
     <string name="about_source">ソースコード</string>
     <string name="about_licenses">ライセンス</string>
     <string name="about_data">映画とドラマのデータ</string>
+    <string name="accent_title">アクセントカラー</string>
+    <string name="accent_cyan">シアン</string>
+    <string name="accent_violet">バイオレット</string>
+    <string name="accent_green">グリーン</string>
+    <string name="accent_orange">オレンジ</string>
+    <string name="accent_rose">ローズ</string>
     <string name="key_service_description">Axon Launcher を Google TV のホーム画面にします。ホームボタンと起動時の Google TV ホームは Axon Launcher に移動します。アシスタントボタンで検索を開いたり、割り当てたボタンでアプリを開いたりできます。その他のボタンはそのままです。Axon で検索した後、選んだアプリに検索語を入力します。そのためだけに、そのアプリ内でのみ画面を短時間読み取ります。それ以外は前面のアプリだけを確認します。何も保存・送信しません。</string>
 </resources>
