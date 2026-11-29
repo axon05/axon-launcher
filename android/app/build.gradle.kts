@@ -26,7 +26,7 @@ android {
         minSdk = (findProperty("minSdk") as String?)?.toInt() ?: 28
         targetSdk = 36
         versionCode = 36
-        versionName = "1.2.0"
+        versionName = "1.1.3"
         ndk {
             // Google TV Streamer (mt8696, armeabi-v7a) + 64-bit Google TV / emulator.
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
