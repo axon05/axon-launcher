@@ -106,5 +106,11 @@
     <string name="about_source">الشيفرة المصدرية</string>
     <string name="about_licenses">التراخيص</string>
     <string name="about_data">بيانات الأفلام والمسلسلات</string>
+    <string name="accent_title">لون التمييز</string>
+    <string name="accent_cyan">سماوي</string>
+    <string name="accent_violet">بنفسجي</string>
+    <string name="accent_green">أخضر</string>
+    <string name="accent_orange">برتقالي</string>
+    <string name="accent_rose">وردي</string>
     <string name="key_service_description">يجعل Axon Launcher الشاشة الرئيسية في Google TV: زر الرئيسية والشاشة الرئيسية لـ Google TV عند التشغيل يقودان إلى Axon Launcher. اختياريًا يفتح زر المساعد البحث، وتفتح الأزرار المخصصة التطبيقات. تبقى الأزرار الأخرى كما هي. بعد البحث في Axon يكتب الكلمة في التطبيق المختار؛ ولهذا فقط وفي هذا التطبيق فقط يقرأ الشاشة لفترة قصيرة. فيما عدا ذلك يرى فقط التطبيق الظاهر في المقدمة. لا يحفظ ولا يرسل أي شيء.</string>
 </resources>
