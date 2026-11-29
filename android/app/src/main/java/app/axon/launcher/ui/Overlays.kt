@@ -52,6 +52,9 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Launch
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -225,6 +228,7 @@ fun OptionsSidePanel(
     homeMode: HomeMode,
     fromHome: Boolean,
     pinned: List<String>,
+    hidden: List<String>,
     sounds: UiSounds,
     onOpen: (CatalogEntry) -> Unit,
     onAddToHome: (CatalogEntry) -> Unit,
@@ -235,6 +239,7 @@ fun OptionsSidePanel(
     onMoveToFront: (CatalogEntry) -> Unit,
     onUninstall: (CatalogEntry) -> Unit,
     onRenameInput: (CatalogEntry) -> Unit,
+    onToggleHidden: (CatalogEntry) -> Unit,
 ) {
     val firstFocus = remember { FocusRequester() }
     var last by remember { mutableStateOf<CatalogEntry?>(null) }
@@ -245,8 +250,9 @@ fun OptionsSidePanel(
         PanelHeader(target.name, if (target.kind == "input") stringResource(R.string.opt_hdmi_input) else stringResource(R.string.opt_app_options))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ActionItem(stringResource(R.string.act_open), Icons.Rounded.PlayArrow, sounds, { onOpen(target) }, Modifier.focusRequester(firstFocus))
-            // Custom layout: move on the home row, add from all apps, remove from either.
-            if (homeMode == HomeMode.CLASSIC) {
+            val isHidden = target.kind != "input" && target.appId in hidden
+            // Custom layout: move on the home row, add from all apps, remove from either (not for hidden apps).
+            if (homeMode == HomeMode.CLASSIC && !isHidden) {
                 val onHome = target.appId in pinned
                 if (fromHome && onHome) ActionItem(stringResource(R.string.act_move), Icons.Rounded.SwapHoriz, sounds, { onStartMoving(target) })
                 if (onHome) ActionItem(stringResource(R.string.opt_remove_home), Icons.Rounded.RemoveCircleOutline, sounds, { onRemoveFromHome(target) })
@@ -257,6 +263,8 @@ fun OptionsSidePanel(
             } else {
                 ActionItem(stringResource(R.string.act_close), Icons.Rounded.Close, sounds, { onCloseApp(target) })
                 ActionItem(stringResource(R.string.opt_app_info), Icons.Rounded.Info, sounds, { onAppInfo(target) })
+                if (isHidden) ActionItem(stringResource(R.string.opt_unhide), Icons.Rounded.Visibility, sounds, { onToggleHidden(target) })
+                else ActionItem(stringResource(R.string.opt_hide), Icons.Rounded.VisibilityOff, sounds, { onToggleHidden(target) })
                 if (homeMode == HomeMode.RECENT) ActionItem(stringResource(R.string.opt_move_first), Icons.Rounded.VerticalAlignTop, sounds, { onMoveToFront(target) })
                 ActionItem(stringResource(R.string.opt_uninstall), Icons.Rounded.DeleteOutline, sounds, { onUninstall(target) }, danger = true)
             }
@@ -335,6 +343,7 @@ fun SettingsSidePanel(
     visible: Boolean,
     themeMode: ThemeMode,
     soundsEnabled: Boolean,
+    weatherEnabled: Boolean,
     homeKeyEnabled: Boolean,
     serviceEnabled: Boolean,
     homeMode: HomeMode,
@@ -343,6 +352,7 @@ fun SettingsSidePanel(
     onToggleHomeMode: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSounds: () -> Unit,
+    onToggleWeather: () -> Unit,
     onToggleHomeKey: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenPreviousLauncher: () -> Unit,
@@ -380,6 +390,11 @@ fun SettingsSidePanel(
                 trailing = {
                     Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                 },
+            )
+            ActionItem(
+                stringResource(R.string.set_weather), Icons.Rounded.WbSunny, sounds, onToggleWeather,
+                supporting = stringResource(R.string.set_weather_sub),
+                trailing = { Switch(checked = weatherEnabled, onCheckedChange = null) },
             )
             ActionItem(
                 stringResource(R.string.set_sounds), Icons.Rounded.VolumeUp, sounds, onToggleSounds,
