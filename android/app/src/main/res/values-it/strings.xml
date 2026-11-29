@@ -106,5 +106,11 @@
     <string name="about_source">Codice sorgente</string>
     <string name="about_licenses">Licenze</string>
     <string name="about_data">Dati di film e serie</string>
+    <string name="accent_title">Colore di accento</string>
+    <string name="accent_cyan">Ciano</string>
+    <string name="accent_violet">Viola</string>
+    <string name="accent_green">Verde</string>
+    <string name="accent_orange">Arancione</string>
+    <string name="accent_rose">Rosa</string>
     <string name="key_service_description">Rende Axon Launcher la schermata Home di Google TV: il tasto Home e la home di Google TV all\'avvio portano ad Axon Launcher. Facoltativamente il tasto Assistente apre la ricerca e i tasti assegnati aprono le app. Gli altri tasti restano invariati. Dopo una ricerca in Axon digita il termine nell\'app scelta; solo per questo e solo in quell\'app legge brevemente lo schermo. Altrimenti vede solo quale app è in primo piano. Non salva né invia nulla.</string>
 </resources>
