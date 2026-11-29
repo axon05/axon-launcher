@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,7 +103,16 @@ fun UpdateScreen(
         val scheme = MaterialTheme.colorScheme
         val type = MaterialTheme.typography
         val installFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { installFocus.requestFocus() } }
+        var installFocused by remember { mutableStateOf(false) }
+        // The window can open over a home screen that still holds focus, and the button isn't laid out in the
+        // first frame: ask again each frame until the button really has focus.
+        LaunchedEffect(Unit) {
+            repeat(30) {
+                withFrameNanos { }
+                if (installFocused) return@LaunchedEffect
+                runCatching { installFocus.requestFocus() }
+            }
+        }
         Box(Modifier.fillMaxSize().background(scheme.surface)) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp),
@@ -122,7 +132,7 @@ fun UpdateScreen(
                     // "Later" sits above the button, the same size but without a fill (up from Update); it is
                     // gone while downloading. Both keep their full height, the space above gives way instead.
                     if (!updating) LaterText(sounds, onLater, Modifier.requiredHeight(56.dp))
-                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus).requiredHeight(64.dp))
+                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus).onFocusChanged { installFocused = it.hasFocus }.requiredHeight(64.dp))
                 }
                 // Right: the changelog.
                 Changelog(info.notes, Modifier.weight(0.58f).fillMaxHeight())
