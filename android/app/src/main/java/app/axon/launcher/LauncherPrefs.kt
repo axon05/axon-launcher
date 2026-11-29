@@ -52,6 +52,13 @@ class LauncherPrefs(private val context: Context) {
             prefs.edit().putString(scoped(KEY_THEME), if (value == ThemeMode.DARK) "dark" else "light").apply()
         }
 
+    /** Weather next to the clock (location from the IP address). */
+    var weatherEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WEATHER, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_WEATHER, value).apply()
+        }
+
     var soundsEnabled: Boolean
         get() = prefs.getBoolean(KEY_SOUNDS, true)
         set(value) {
@@ -77,6 +84,13 @@ class LauncherPrefs(private val context: Context) {
         get() = AppOrder.parseIds(readString(KEY_PINNED, null))
         set(value) {
             prefs.edit().putString(scoped(KEY_PINNED), AppOrder.idsToJson(value)).apply()
+        }
+
+    /** Apps the user hid: not on the home row, and at the end of all apps behind "Hidden apps". */
+    var hidden: List<String>
+        get() = AppOrder.parseIds(readString(KEY_HIDDEN, null))
+        set(value) {
+            prefs.edit().putString(scoped(KEY_HIDDEN), AppOrder.idsToJson(value)).apply()
         }
 
     /** True once the classic row was set up, so an emptied row stays empty. */
@@ -121,6 +135,8 @@ class LauncherPrefs(private val context: Context) {
         private const val KEY_LAST_USED = "lastUsed"
         private const val KEY_HOME_MODE = "homeMode"
         private const val KEY_PINNED = "pinnedApps"
+        private const val KEY_HIDDEN = "hiddenApps"
+        private const val KEY_WEATHER = "weatherEnabled"
         private const val KEY_SEARCH_HISTORY = "searchHistory"
         const val MAX_HISTORY = 10
     }
