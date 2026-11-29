@@ -54,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -195,11 +197,24 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
             .focusable(interactionSource = interaction),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMediumEmphasized,
-            color = if (!updating || shown >= 0.5f) scheme.onPrimary else scheme.onSurface,
-        )
+        val style = MaterialTheme.typography.titleMediumEmphasized
+        if (!updating) {
+            Text(label, style = style, color = scheme.onPrimary)
+        } else {
+            // The text twice, exactly on top of each other: plain over the empty part, and inverted clipped to the
+            // filled part, so every pixel of the text switches colour right at the edge of the progress bar.
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                Text(label, style = style, color = scheme.onSurface)
+            }
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawWithContent { clipRect(right = size.width * shown) { this@drawWithContent.drawContent() } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = style, color = scheme.onPrimary)
+            }
+        }
     }
 }
 
