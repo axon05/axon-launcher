@@ -51,6 +51,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -99,13 +103,17 @@ fun TopBar(
 
     val avatarP = selectionProgress(avatarSelected)
 
-    Box(modifier = modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 18.dp)) {
+    // Widths of the bar and of both sides, so the centred player can get shorter instead of covering them.
+    var barPx by remember { mutableIntStateOf(0) }
+    var leftPx by remember { mutableIntStateOf(0) }
+    var rightPx by remember { mutableIntStateOf(0) }
+    Box(modifier = modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 18.dp).onSizeChanged { barPx = it.width }) {
     Row(
         modifier = Modifier.fillMaxWidth().align(Alignment.Center),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.onSizeChanged { leftPx = it.width }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // Round profile picture; when selected, a shape morph (circle -> "sunny") appears behind it.
             Box(
                 modifier = Modifier
@@ -139,7 +147,7 @@ fun TopBar(
             )
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(Modifier.onSizeChanged { rightPx = it.width }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Icon(
                 imageVector = when (network) {
                     NetworkKind.ETHERNET -> Icons.Rounded.Lan
@@ -166,7 +174,7 @@ fun TopBar(
             if (weather != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(weatherIcon(weather), contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(22.dp))
-                    Text(text = "${weather.degrees}°", style = type.titleLarge, color = scheme.onSurface)
+                    Text(text = weather.label, style = type.titleLarge, color = scheme.onSurface)
                 }
             }
             Text(text = demoTime ?: clock, style = type.titleLarge, color = scheme.onSurface)
@@ -186,11 +194,22 @@ fun TopBar(
         modifier = Modifier.align(Alignment.Center),
     ) {
         lastNowPlaying.value?.let { np ->
-            NowPlayingCard(np, appArt, playerSelected)
+            // Centred on the screen, at most 460 dp, and only as wide as the space between both sides allows.
+            val density = LocalDensity.current
+            val gapPx = with(density) { PLAYER_GAP.roundToPx() }
+            val roomPx = barPx - 2 * maxOf(leftPx, rightPx) - 2 * gapPx
+            val room: androidx.compose.ui.unit.Dp = with(density) { roomPx.coerceAtLeast(0).toDp() }
+            val width = if (barPx == 0) PLAYER_MAX else room.coerceIn(PLAYER_MIN, PLAYER_MAX)
+            NowPlayingCard(np, appArt, playerSelected, Modifier.width(width))
         }
     }
     }
 }
+
+private val PLAYER_MAX = 460.dp
+private val PLAYER_MIN = 280.dp
+/** Space kept between the player and the profile or the status icons. */
+private val PLAYER_GAP = 20.dp
 
 /**
  * Axon's own mark for the active profile: an accent-coloured disc with a check, ringed in the background colour.
