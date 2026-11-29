@@ -88,5 +88,11 @@
     <string name="casting">Yayınlanıyor</string>
     <string name="choose_launcher">Varsayılan başlatıcıyı seç</string>
     <string name="voice_prompt">Ne izlemek istersin?</string>
+    <string name="update_title">Güncelleme mevcut</string>
+    <string name="update_text">Axon Launcher %1$s yüklenmeye hazır. Ardından başlatıcı kendiliğinden geri gelir.</string>
+    <string name="update_install">Güncelle</string>
+    <string name="update_downloading">İndiriliyor …</string>
+    <string name="update_settings">%1$s sürümüne güncelle</string>
+    <string name="update_settings_sub">Yeni sürümü indir ve yükle</string>
     <string name="key_service_description">Axon Launcher\'ı Google TV\'nin ana ekranı yapar: Ana ekran tuşu ve açılıştaki Google TV ana ekranı Axon Launcher\'a yönlendirir. İsteğe bağlı olarak Asistan tuşu aramayı açar, atanmış tuşlar uygulamaları açar. Diğer tuşlar değişmez. Axon\'da aramadan sonra terimi seçilen uygulamaya yazar; yalnızca bunun için ve yalnızca o uygulamada ekranı kısaca okur. Bunun dışında yalnızca öndeki uygulamayı görür. Hiçbir şey kaydetmez veya göndermez.</string>
 </resources>
