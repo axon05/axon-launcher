@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -104,13 +105,13 @@ fun UpdateScreen(
         LaunchedEffect(Unit) { runCatching { installFocus.requestFocus() } }
         Box(Modifier.fillMaxSize().background(scheme.surface)) {
             Row(
-                Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 48.dp),
+                Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp),
                 horizontalArrangement = Arrangement.spacedBy(48.dp),
             ) {
                 // Left: what this is and the action.
-                Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     UpdateHero()
-                    Text(stringResource(R.string.update_title), style = type.displaySmallEmphasized, color = scheme.onSurface)
+                    Text(stringResource(R.string.update_title), style = type.headlineLargeEmphasized, color = scheme.onSurface)
                     VersionChips(BuildConfig.VERSION_NAME, info.version)
                     Text(
                         stringResource(R.string.update_text, info.version),
@@ -118,9 +119,10 @@ fun UpdateScreen(
                         color = scheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.weight(1f))
-                    // "Later" sits above the button as selectable text (up from Update); gone while downloading.
-                    if (!updating) LaterText(sounds, onLater)
-                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus))
+                    // "Later" sits above the button, the same size but without a fill (up from Update); it is
+                    // gone while downloading. Both keep their full height, the space above gives way instead.
+                    if (!updating) LaterText(sounds, onLater, Modifier.requiredHeight(56.dp))
+                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus).requiredHeight(64.dp))
                 }
                 // Right: the changelog.
                 Changelog(info.notes, Modifier.weight(0.58f).fillMaxHeight())
@@ -138,15 +140,15 @@ private fun UpdateHero() {
         animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart),
         label = "turn",
     )
-    Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(132.dp)
+                .size(96.dp)
                 .graphicsLayer { rotationZ = turn }
                 .clip(MaterialShapes.Cookie9Sided.toShape())
                 .background(scheme.primaryContainer),
         )
-        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(56.dp))
+        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(44.dp))
     }
 }
 
@@ -184,7 +186,6 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .height(64.dp)
             .width(300.dp)
             .clip(CircleShape)
             .background(if (updating) scheme.surfaceContainerHighest else scheme.primary)
@@ -220,25 +221,30 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
 
 /** "Later" as selectable text: plain at rest, primary and underlined while it has focus. */
 @Composable
-private fun LaterText(sounds: UiSounds, onLater: () -> Unit) {
+private fun LaterText(sounds: UiSounds, onLater: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    Text(
-        stringResource(R.string.later),
-        style = MaterialTheme.typography.titleMedium.copy(
-            textDecoration = if (focused) androidx.compose.ui.text.style.TextDecoration.Underline else null,
-        ),
-        color = if (focused) scheme.primary else scheme.onSurfaceVariant,
-        modifier = Modifier
+    // Same width as the Update button, text centred, no fill.
+    Box(
+        modifier
+            .width(300.dp)
             .onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 if (ok && e.type == KeyEventType.KeyUp) { sounds.playBack(); onLater() }
                 ok
             }
-            .focusable(interactionSource = interaction)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-    )
+            .focusable(interactionSource = interaction),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.later),
+            style = MaterialTheme.typography.titleMediumEmphasized.copy(
+                textDecoration = if (focused) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+            ),
+            color = if (focused) scheme.primary else scheme.onSurfaceVariant,
+        )
+    }
 }
 
 /**
@@ -279,17 +285,34 @@ private fun Changelog(notes: String, modifier: Modifier) {
             if (notes.isBlank()) {
                 Text(stringResource(R.string.update_settings_sub), style = type.bodyLarge, color = scheme.onSurfaceVariant)
             }
-            for (line in notes.lines()) {
+            // The card already says "What's new": a heading at the very top of the notes would repeat it.
+            val lines = notes.lines().dropWhile { it.isBlank() }.let { if (it.firstOrNull()?.startsWith("# ") == true) it.drop(1) else it }
+            for (line in lines) {
                 when {
                     line.isBlank() -> Spacer(Modifier.height(6.dp))
                     line.startsWith("# ") -> Text(line.removePrefix("# "), style = type.titleMediumEmphasized, color = scheme.primary)
                     line.startsWith("• ") -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.padding(top = 9.dp).size(6.dp).clip(CircleShape).background(scheme.primary))
-                        Text(line.removePrefix("• "), style = type.bodyLarge, color = scheme.onSurfaceVariant)
+                        Text(boldParts(line.removePrefix("• "), scheme.onSurface), style = type.bodyLarge, color = scheme.onSurfaceVariant)
                     }
-                    else -> Text(line, style = type.bodyLarge, color = scheme.onSurfaceVariant)
+                    else -> Text(boldParts(line, scheme.onSurface), style = type.bodyLarge, color = scheme.onSurfaceVariant)
                 }
             }
         }
     }
 }
+
+/** "**Title.** text" -> the part between the stars in semibold and [strong] colour. */
+private fun boldParts(text: String, strong: Color): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        val parts = text.split("**")
+        parts.forEachIndexed { i, part ->
+            if (i % 2 == 1) {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = strong))
+                append(part)
+                pop()
+            } else {
+                append(part)
+            }
+        }
+    }
