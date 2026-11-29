@@ -106,5 +106,11 @@
     <string name="about_source">Código fuente</string>
     <string name="about_licenses">Licencias</string>
     <string name="about_data">Datos de películas y series</string>
+    <string name="accent_title">Color de acento</string>
+    <string name="accent_cyan">Cian</string>
+    <string name="accent_violet">Violeta</string>
+    <string name="accent_green">Verde</string>
+    <string name="accent_orange">Naranja</string>
+    <string name="accent_rose">Rosa</string>
     <string name="key_service_description">Convierte Axon Launcher en la pantalla de inicio de Google TV: el botón Inicio y el inicio de Google TV al encender llevan a Axon Launcher. Opcionalmente, el botón del Asistente abre la búsqueda y los botones asignados abren apps. Los demás botones no cambian. Tras una búsqueda en Axon, escribe el término en la app elegida; solo para eso y solo en esa app lee brevemente la pantalla. Por lo demás, solo ve qué app está delante. No guarda ni envía nada.</string>
 </resources>
