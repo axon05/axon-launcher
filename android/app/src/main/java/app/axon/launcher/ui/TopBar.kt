@@ -66,8 +66,8 @@ fun TopBar(
     playerSelected: Boolean,
     /** Search bar takes the player's spot: hide the player immediately, no exit animation. */
     playerSuppressed: Boolean = false,
-    /** Demo mode: show a fixed time instead of the clock. */
-    demo: Boolean = false,
+    /** Fixed time "HH:mm" instead of the clock (demo view and developer tools), or null. */
+    fixedTime: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -139,8 +139,14 @@ fun TopBar(
                 tint = if (network != NetworkKind.NONE) scheme.onSurface else scheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )
-            val demoTime = remember(demo) {
-                if (demo) DateFormat.getTimeFormat(context).format(java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 16); set(java.util.Calendar.MINUTE, 20) }.time) else null
+            val demoTime = remember(fixedTime) {
+                fixedTime?.split(':')?.let { parts ->
+                    val h = parts.getOrNull(0)?.toIntOrNull() ?: return@let null
+                    val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    DateFormat.getTimeFormat(context).format(
+                        java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, m) }.time,
+                    )
+                }
             }
             Text(text = demoTime ?: clock, style = type.titleLarge, color = scheme.onSurface)
         }
