@@ -100,5 +100,11 @@
     <string name="update_checking">Проверка …</string>
     <string name="update_check_failed">GitHub сейчас недоступен</string>
     <string name="update_whats_new">Что нового</string>
+    <string name="about_title">Об Axon Launcher</string>
+    <string name="about_version">Версия %1$s (%2$d)</string>
+    <string name="about_made_by">Автор</string>
+    <string name="about_source">Исходный код</string>
+    <string name="about_licenses">Лицензии</string>
+    <string name="about_data">Данные о фильмах и сериалах</string>
     <string name="key_service_description">Делает Axon Launcher главным экраном Google TV: кнопка «Домой» и главный экран Google TV после включения ведут в Axon Launcher. По желанию кнопка Ассистента открывает поиск, а назначенные кнопки открывают приложения. Остальные кнопки работают как обычно. После поиска в Axon служба вводит запрос в выбранное приложение; только для этого и только в нём она кратко читает экран. В остальное время она видит лишь, какое приложение открыто. Ничего не сохраняет и не отправляет.</string>
 </resources>
