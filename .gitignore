@@ -1,0 +1,25 @@
+# Build output
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+*.apk
+*.aab
+
+# Machine-specific settings and keys (release keys live in ~/.config/axon-launcher/)
+/android/local.properties
+/.local/
+*.jks
+*.keystore
+signing.properties
+.env
+
+# Local research material and device captures, never published
+*.apkm
+/emulator/
+/docs/research/
+
+# Editors and systems
+.DS_Store
+.idea/
+*.iml
