@@ -1,6 +1,11 @@
 package app.axon.launcher.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Rect
@@ -59,6 +64,7 @@ fun LauncherApp(
     onPostponeUpdate: () -> Unit,
     onCheckUpdate: () -> Unit,
     onOpenUpdate: () -> Unit,
+    onDeveloperAction: (String) -> Unit,
     onToggleHomeMode: () -> Unit,
     onAddToHome: (CatalogEntry) -> Unit,
     onRemoveFromHome: (CatalogEntry) -> Unit,
@@ -88,6 +94,12 @@ fun LauncherApp(
         }
     }
 
+    // Developer tools: right-to-left layout and a larger text size without changing the system settings.
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (state.dev.rtl) LayoutDirection.Rtl else LocalLayoutDirection.current,
+        LocalDensity provides Density(density.density, density.fontScale * state.dev.fontScale),
+    ) {
     LauncherTheme(mode = state.themeMode) {
         val motion = MaterialTheme.motionScheme
         val revealSpec = motion.defaultSpatialSpec<Float>()
@@ -199,6 +211,7 @@ fun LauncherApp(
                 update = state.update,
                 updateCheck = state.updateCheck,
                 onInstallUpdate = onOpenUpdate,
+                onOpenAbout = { onDeveloperAction("about") },
                 onCheckUpdate = onCheckUpdate,
             )
 
@@ -247,10 +260,28 @@ fun LauncherApp(
                 onLater = onPostponeUpdate,
             )
 
+            AboutPanel(
+                visible = state.overlay == Overlay.About,
+                developer = state.developer,
+                sounds = sounds,
+                onVersionTap = { onDeveloperAction("aboutTap") },
+                onOpenDeveloper = { onDeveloperAction("open") },
+            )
+
+            DeveloperPanel(
+                visible = state.overlay == Overlay.Developer,
+                state = state,
+                sounds = sounds,
+                onAction = onDeveloperAction,
+            )
+
             ProfileSwitchTransition(
                 profile = state.switchingProfile,
                 appArt = appArt,
             )
+
+            DevOverlays(state.dev, state.keyLog)
         }
+    }
     }
 }
