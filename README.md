@@ -140,10 +140,13 @@ The APK ends up in `android/app/build/outputs/apk/debug/app-debug.apk`. It runs 
 
 ## For developers
 
-Axon Launcher has built-in debug and test tools: debug logging, a demo view for screenshots, a simulated update,
-in-app search and home row commands, and remote button setup, all over ADB. The
-[developer guide](docs/DEVELOPERS.md) documents them, along with building, signing, releases and the release
-notes format.
+Axon Launcher comes with a full set of developer tools. Press the version in **Settings → About Axon Launcher**
+five times to unlock the **Developer options** on the TV: test accounts, test media, test apps and inputs, an
+alignment grid, a frame rate counter, a key log, right-to-left and large-text checks, simulated updates and
+offline search, and maintenance tools. Everything is also available over ADB.
+
+The [developer guide](docs/DEVELOPERS.md) documents every tool and command, along with building, signing,
+releases and the release notes format.
 
 ## License
 
