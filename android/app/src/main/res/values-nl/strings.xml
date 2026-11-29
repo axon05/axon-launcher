@@ -88,5 +88,11 @@
     <string name="casting">Casten</string>
     <string name="choose_launcher">Standaardlauncher kiezen</string>
     <string name="voice_prompt">Waar wil je naar kijken?</string>
+    <string name="update_title">Update beschikbaar</string>
+    <string name="update_text">Axon Launcher %1$s staat klaar om te installeren. Daarna komt de launcher vanzelf terug.</string>
+    <string name="update_install">Bijwerken</string>
+    <string name="update_downloading">Downloaden …</string>
+    <string name="update_settings">Bijwerken naar %1$s</string>
+    <string name="update_settings_sub">Nieuwe versie downloaden en installeren</string>
     <string name="key_service_description">Maakt Axon Launcher het startscherm van Google TV: de Home-knop en het Google TV-startscherm na het inschakelen leiden naar Axon Launcher. Optioneel opent de Assistent-knop de zoekfunctie en openen toegewezen knoppen apps. Alle andere knoppen blijven ongewijzigd. Na een zoekopdracht in Axon typt hij de term in de gekozen app; alleen daarvoor en alleen in die app leest hij kort het scherm. Verder ziet hij alleen welke app vooraan staat. Hij slaat niets op en verstuurt niets.</string>
 </resources>
