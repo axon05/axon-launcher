@@ -28,6 +28,7 @@ import app.axon.launcher.ui.LauncherState
 import app.axon.launcher.ui.NetworkKind
 import app.axon.launcher.ui.NowPlaying
 import app.axon.launcher.ui.Overlay
+import app.axon.launcher.ui.UpdateCheck
 import app.axon.launcher.ui.ProfileUi
 import app.axon.launcher.ui.Screen
 import app.axon.launcher.ui.SystemAction
@@ -249,6 +250,7 @@ class HomeActivity : ComponentActivity() {
                 onCheckPermissions = ::recheckPermissions,
                 onInstallUpdate = ::installUpdate,
                 onPostponeUpdate = ::postponeUpdate,
+                onCheckUpdate = ::checkUpdateNow,
                 onOpenPreviousLauncher = {
                     state = state.copy(overlay = Overlay.None)
                     showIfError(catalog.openPreviousLauncher())
@@ -414,6 +416,7 @@ class HomeActivity : ComponentActivity() {
                 state = state.copy(
                     allEntries = entries,
                     homeEntries = homeEntries,
+                    pinned = prefs.pinned,
                     inputs = inputs,
                     lastUsed = lastUsed,
                     systemActions = actions,
@@ -520,8 +523,12 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** Home row for the current mode: by last use or the classic list. */
-    private fun homeRow(all: List<CatalogEntry>, lastUsed: Map<String, Long>): List<CatalogEntry> =
-        if (prefs.homeMode == HomeMode.CLASSIC) AppOrder.classicEntries(all, prefs.pinned) else AppOrder.homeEntries(all, lastUsed)
+    private fun homeRow(all: List<CatalogEntry>, lastUsed: Map<String, Long>): List<CatalogEntry> {
+        if (prefs.homeMode != HomeMode.CLASSIC) return AppOrder.homeEntries(all, lastUsed)
+        // First start in custom layout: begin with the automatic order (popular apps first) instead of an empty row.
+        if (!prefs.pinnedInitialised && all.isNotEmpty()) prefs.pinned = AppOrder.homeEntries(all, lastUsed).map { it.appId }
+        return AppOrder.classicEntries(all, prefs.pinned)
+    }
 
     private fun applyPinned(ids: List<String>) {
         prefs.pinned = ids
@@ -640,6 +647,17 @@ class HomeActivity : ComponentActivity() {
                 showIfError(error)
                 state = state.copy(updating = false, overlay = if (state.overlay == Overlay.UpdatePrompt) Overlay.None else state.overlay)
             }
+        }
+    }
+
+    /** Settings > Check for updates: asks GitHub right now and shows the result in the entry. */
+    private fun checkUpdateNow() {
+        if (state.updateCheck == UpdateCheck.CHECKING) return
+        state = state.copy(updateCheck = UpdateCheck.CHECKING)
+        ioExecutor.execute {
+            val update = updater.check(maxAgeMs = 0L)
+            val failed = updater.lastCheckFailed
+            mainHandler.post { state = state.copy(update = update, updateCheck = if (failed) UpdateCheck.FAILED else UpdateCheck.IDLE) }
         }
     }
 
