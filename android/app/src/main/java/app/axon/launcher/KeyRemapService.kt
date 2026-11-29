@@ -64,9 +64,9 @@ class KeyRemapService : AccessibilityService() {
         instance = this
         Log.i(Axon.TAG, "Key service ready: home key $homeKey, assistant $assistKey, ${buttons.size} remote buttons")
         // Google's home is usually already up before the service connects after boot: cover it now and check again later.
-        // After an app update or a service restart Google's home may already be in front with no new window event:
-        // cover it once the service is up.
-        mainHandler.postDelayed({ coverGoogleHomeInFront() }, 600)
+        // After an app update or a service restart Google's home may come to the front before the service sees any
+        // window event (the installer is still closing when we connect), so check a few times while things settle.
+        for (delay in COVER_CHECKS_MS) mainHandler.postDelayed({ coverGoogleHomeInFront() }, delay)
         if (homeKey && SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) {
             showAxon(search = false)
             mainHandler.postDelayed({ if (homeKey && !googleChosen) showAxon(search = false) }, 1500)
@@ -263,6 +263,8 @@ class KeyRemapService : AccessibilityService() {
         const val ASSIST_KEY = "assistKey"
         private const val BOOT_WINDOW_MS = 180_000L
         private const val HOME_HOLD_MS = 450L
+        /** When to look for Google's home after the service connects. */
+        private val COVER_CHECKS_MS = longArrayOf(600, 1500, 3000, 6000)
 
         @Volatile private var instance: KeyRemapService? = null
         @Volatile private var googleChosen = false
