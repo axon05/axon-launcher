@@ -102,12 +102,31 @@ object MediaBridge {
         }
     }
 
+    /** True while the notification listener is bound by the system. */
+    @Volatile var listenerConnected = false
+        private set
+
     fun onServiceConnected(context: Context) {
+        listenerConnected = true
         appContext = context.applicationContext
         refreshSessions(force = true)
     }
 
+    /**
+     * The system sometimes doesn't rebind the listener after an app update, even though access is still granted,
+     * and then the player stays empty. Ask for a rebind in that case.
+     */
+    fun ensureListener(context: Context) {
+        if (listenerConnected) return
+        val granted = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+        if (!granted) return
+        runCatching {
+            NotificationListenerService.requestRebind(android.content.ComponentName(context, MediaNotificationService::class.java))
+        }.onFailure { Log.w(Axon.TAG, "Notification listener rebind failed", it) }
+    }
+
     fun onServiceDisconnected() {
+        listenerConnected = false
         unbindControllers()
         notifyChange()
     }
