@@ -74,8 +74,9 @@ import kotlinx.coroutines.launch
 
 /**
  * Fullscreen update window, opened by the automatic offer and from the settings. Left: a turning cookie shape
- * with the update icon, the versions and the main button. Right: the changelog. The button becomes a progress
- * bar while downloading. Back does nothing; only Later closes it, and Later is gone while downloading.
+ * with the update icon, the versions, "Later" as selectable text and the main button below it. Right: the
+ * changelog. The button becomes a progress bar while downloading. Back does nothing; only Later closes it, and
+ * Later is gone while downloading.
  */
 @Composable
 fun UpdateScreen(
@@ -115,10 +116,9 @@ fun UpdateScreen(
                         color = scheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.weight(1f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus))
-                        if (!updating) LaterButton(sounds, onLater)
-                    }
+                    // "Later" sits above the button as selectable text (up from Update); gone while downloading.
+                    if (!updating) LaterText(sounds, onLater)
+                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus))
                 }
                 // Right: the changelog.
                 Changelog(info.notes, Modifier.weight(0.58f).fillMaxHeight())
@@ -203,31 +203,27 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
     }
 }
 
+/** "Later" as selectable text: plain at rest, primary and underlined while it has focus. */
 @Composable
-private fun LaterButton(sounds: UiSounds, onLater: () -> Unit) {
+private fun LaterText(sounds: UiSounds, onLater: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    Box(
-        Modifier
-            .height(64.dp)
-            .clip(CircleShape)
-            .background(if (focused) scheme.secondaryContainer else Color.Transparent)
+    Text(
+        stringResource(R.string.later),
+        style = MaterialTheme.typography.titleMedium.copy(
+            textDecoration = if (focused) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+        ),
+        color = if (focused) scheme.primary else scheme.onSurfaceVariant,
+        modifier = Modifier
             .onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 if (ok && e.type == KeyEventType.KeyUp) { sounds.playBack(); onLater() }
                 ok
             }
             .focusable(interactionSource = interaction)
-            .padding(horizontal = 28.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            stringResource(R.string.later),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (focused) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-        )
-    }
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+    )
 }
 
 /**
