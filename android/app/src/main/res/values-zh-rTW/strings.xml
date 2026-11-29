@@ -88,5 +88,11 @@
     <string name="casting">投放中</string>
     <string name="choose_launcher">選擇預設啟動器</string>
     <string name="voice_prompt">你想看什麼？</string>
+    <string name="update_title">有可用的更新</string>
+    <string name="update_text">Axon Launcher %1$s 已可安裝。安裝後啟動器會自動返回。</string>
+    <string name="update_install">更新</string>
+    <string name="update_downloading">正在下載 …</string>
+    <string name="update_settings">更新至 %1$s</string>
+    <string name="update_settings_sub">下載並安裝新版本</string>
     <string name="key_service_description">讓 Axon Launcher 成為 Google TV 的主畫面：主畫面鍵和開機後的 Google TV 主畫面都會進入 Axon Launcher。可選擇讓 Google 助理鍵開啟搜尋，已指派的按鍵開啟應用程式。其他按鍵維持不變。在 Axon 中搜尋後，它會將字詞輸入所選應用程式；僅為此目的並僅在該應用程式中短暫讀取畫面。其餘時間只讀取前景應用程式。它不會儲存或傳送任何內容。</string>
 </resources>

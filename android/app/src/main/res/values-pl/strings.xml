@@ -88,5 +88,11 @@
     <string name="casting">Przesyłanie</string>
     <string name="choose_launcher">Wybierz domyślny launcher</string>
     <string name="voice_prompt">Co chcesz obejrzeć?</string>
+    <string name="update_title">Dostępna aktualizacja</string>
+    <string name="update_text">Axon Launcher %1$s jest gotowy do instalacji. Potem launcher sam wróci.</string>
+    <string name="update_install">Aktualizuj</string>
+    <string name="update_downloading">Pobieranie …</string>
+    <string name="update_settings">Aktualizuj do %1$s</string>
+    <string name="update_settings_sub">Pobierz i zainstaluj nową wersję</string>
     <string name="key_service_description">Ustawia Axon Launcher jako ekran główny Google TV: przycisk Home i ekran główny Google TV po włączeniu prowadzą do Axon Launcher. Opcjonalnie przycisk Asystenta otwiera wyszukiwanie, a przypisane przyciski otwierają aplikacje. Pozostałe przyciski działają bez zmian. Po wyszukiwaniu w Axon wpisuje frazę w wybranej aplikacji; tylko w tym celu i tylko w tej aplikacji na chwilę odczytuje ekran. Poza tym widzi tylko, która aplikacja jest na wierzchu. Niczego nie zapisuje ani nie wysyła.</string>
 </resources>

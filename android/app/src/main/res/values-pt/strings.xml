@@ -88,5 +88,11 @@
     <string name="casting">Transmitindo</string>
     <string name="choose_launcher">Escolher launcher padrão</string>
     <string name="voice_prompt">O que você quer assistir?</string>
+    <string name="update_title">Atualização disponível</string>
+    <string name="update_text">O Axon Launcher %1$s está pronto para instalar. Depois, o launcher volta sozinho.</string>
+    <string name="update_install">Atualizar</string>
+    <string name="update_downloading">Baixando …</string>
+    <string name="update_settings">Atualizar para %1$s</string>
+    <string name="update_settings_sub">Baixar e instalar a nova versão</string>
     <string name="key_service_description">Torna o Axon Launcher a tela inicial do Google TV: o botão Início e o início do Google TV ao ligar levam ao Axon Launcher. Opcionalmente, o botão do Assistente abre a pesquisa e os botões atribuídos abrem apps. Os demais botões não mudam. Após uma pesquisa no Axon, ele digita o termo no app escolhido; só para isso e só nesse app ele lê a tela rapidamente. Fora isso, só vê qual app está à frente. Não salva nem envia nada.</string>
 </resources>
