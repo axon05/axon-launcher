@@ -94,5 +94,10 @@
     <string name="update_downloading">डाउनलोड हो रहा है …</string>
     <string name="update_settings">%1$s पर अपडेट करें</string>
     <string name="update_settings_sub">नया वर्शन डाउनलोड करके इंस्टॉल करें</string>
+    <string name="update_check">अपडेट देखें</string>
+    <string name="update_up_to_date">वर्शन %1$s अपडेट है</string>
+    <string name="update_version">वर्शन %1$s</string>
+    <string name="update_checking">जांच हो रही है …</string>
+    <string name="update_check_failed">अभी GitHub से कनेक्ट नहीं हो पा रहा</string>
     <string name="key_service_description">Axon Launcher को Google TV की होम स्क्रीन बनाता है: होम बटन और चालू होने पर Google TV होम, Axon Launcher पर ले जाते हैं। चाहें तो Assistant बटन खोज खोलता है और तय किए गए बटन ऐप्स खोलते हैं। बाकी बटन वैसे ही रहते हैं। Axon में खोज के बाद यह चुने गए ऐप में शब्द टाइप करता है; सिर्फ़ इसी के लिए और सिर्फ़ उसी ऐप में यह थोड़ी देर स्क्रीन पढ़ता है। बाकी समय यह सिर्फ़ देखता है कि सामने कौन-सा ऐप है। यह कुछ भी सेव या भेजता नहीं।</string>
 </resources>
