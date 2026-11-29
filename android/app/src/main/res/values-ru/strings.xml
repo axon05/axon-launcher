@@ -102,8 +102,9 @@
     <string name="update_whats_new">Что нового</string>
     <string name="about_title">Об Axon Launcher</string>
     <string name="about_version">Версия %1$s (%2$d)</string>
-    <string name="about_made_by">Автор</string>
+    <string name="about_made_by">С гордостью разработано %1$s</string>
     <string name="about_source">Исходный код</string>
+    <string name="about_source_scan">Отсканируйте телефоном, чтобы открыть исходный код</string>
     <string name="about_licenses">Лицензии</string>
     <string name="about_data">Данные о фильмах и сериалах</string>
     <string name="accent_title">Цвет акцента</string>
