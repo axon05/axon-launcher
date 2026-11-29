@@ -102,8 +102,9 @@
     <string name="update_whats_new">새로운 기능</string>
     <string name="about_title">Axon Launcher 정보</string>
     <string name="about_version">버전 %1$s (%2$d)</string>
-    <string name="about_made_by">제작</string>
+    <string name="about_made_by">%1$s이(가) 자부심을 담아 개발</string>
     <string name="about_source">소스 코드</string>
+    <string name="about_source_scan">휴대전화로 스캔해 소스 코드 열기</string>
     <string name="about_licenses">라이선스</string>
     <string name="about_data">영화 및 시리즈 데이터</string>
     <string name="accent_title">강조 색상</string>
