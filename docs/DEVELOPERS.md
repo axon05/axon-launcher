@@ -128,6 +128,7 @@ Several extras can be combined in one call.
 |---|---|
 | `--es open <screen>` | Opens `home`, `search`, `allApps`, `settings`, `profiles`, `inputs`, `about`, `developer` or `update` (a known update, otherwise the simulation). |
 | `--es theme light` | `light` or `dark`. |
+| `--es accent violet` | Accent colour: `cyan`, `violet`, `green`, `orange` or `rose`. |
 | `--ez sounds false` | Interface sounds on or off. |
 | `--es homeMode recent` | `recent` (sorted by use) or `classic` (custom layout). |
 | `--ez developer true` | Unlocks the developer menu (`false` hides it). |
