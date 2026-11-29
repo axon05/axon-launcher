@@ -80,6 +80,8 @@ Then set it up once:
 
 If anything is missing later, **Settings → Permissions** asks again.
 
+New versions are offered right on the TV; the first update asks once for permission to install apps.
+
 ### Languages
 
 English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Turkish, Russian, Japanese, Korean,
@@ -93,7 +95,10 @@ adb shell cmd locale set-app-locales app.axon.launcher --locales en-US
 ## Privacy
 
 - **Search:** Search terms go to the catalogue of [JustWatch](https://www.justwatch.com), and posters come from its
-  image server. Nothing else leaves the TV.
+  image server.
+- **Updates:** The launcher asks GitHub for the latest release every few hours and offers it when there is a newer
+  one. Nothing is installed without your confirmation.
+- Nothing else leaves the TV.
 - **Accessibility service:** It sees which app is in front and passes every button through unchanged, except
   Home and buttons you assign yourself. It reads screen content only briefly, in the app you pick from Axon's
   search. It stores and sends nothing.
