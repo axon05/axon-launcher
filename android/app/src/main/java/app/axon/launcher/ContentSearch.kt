@@ -56,6 +56,7 @@ class ContentSearch(private val context: Context) {
     fun search(query: String): List<ContentTitle> {
         val q = query.trim().take(100)
         if (q.isEmpty()) return emptyList()
+        if (simulateOffline) throw java.io.IOException("Simulated offline (developer tools)")
         val (country, language) = market()
         val key = "$country|$language|${q.lowercase()}"
         synchronized(results) { results[key]?.let { return it } }
@@ -202,6 +203,9 @@ class ContentSearch(private val context: Context) {
     }
 
     companion object {
+        /** Developer tools: behave as if the catalogue can't be reached. */
+        @Volatile var simulateOffline = false
+
         private const val API = "https://apis.justwatch.com/graphql"
         private const val IMAGES = "https://images.justwatch.com"
         private const val MAX_TITLES = 16
