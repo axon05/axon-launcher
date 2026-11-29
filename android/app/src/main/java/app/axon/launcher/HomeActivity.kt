@@ -640,9 +640,17 @@ class HomeActivity : ComponentActivity() {
             }.getOrElse { "Could not open the install permission screen." })
             return
         }
-        state = state.copy(updating = true)
+        state = state.copy(updating = true, updateProgress = 0f)
         ioExecutor.execute {
-            val error = updater.install(update)
+            var shown = -1
+            val error = updater.install(update) { progress ->
+                // Whole percents only, so the UI updates at most 100 times.
+                val percent = (progress * 100).toInt()
+                if (percent != shown) {
+                    shown = percent
+                    mainHandler.post { state = state.copy(updateProgress = percent / 100f) }
+                }
+            }
             mainHandler.post {
                 showIfError(error)
                 state = state.copy(updating = false, overlay = if (state.overlay == Overlay.UpdatePrompt) Overlay.None else state.overlay)
