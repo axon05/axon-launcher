@@ -525,18 +525,15 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
         PanelHeader("Developer options", "Test values only change what the screen shows")
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             DevSection("Status")
-            for ((label, value) in state.devInfo) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
-                    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                }
-            }
+            // The menu opens on the status, so it's on screen together with the first test switches.
+            DevStatus(state.devInfo, sounds, Modifier.focusRequester(firstFocus))
             DevSection("Test data")
-            DevSwitch("Demo view", "Axon profile, 4:20 PM, popular apps", state.demo, sounds, Modifier.focusRequester(firstFocus)) { onAction("demo") }
+            DevSwitch("Demo view", "Axon profile, 4:20 PM, °C, popular apps", state.demo, sounds) { onAction("demo") }
             DevSwitch("Test accounts", DevOverrides.TEST_NAMES.joinToString(", "), dev.testProfiles != null, sounds) { onAction("testProfiles") }
             DevSwitch("Test media", "Lorem Ipsum in the player", dev.testMedia != null, sounds) { onAction("testMedia") }
             DevSwitch("Test apps", "Adds 20 placeholder apps", dev.testApps > 0, sounds) { onAction("testApps") }
             DevSwitch("Test inputs", "Adds 3 HDMI inputs", dev.testInputs > 0, sounds) { onAction("testInputs") }
+            DevSwitch("Test movies", "Public domain films in the search", dev.testTitles, sounds) { onAction("testTitles") }
             DevSwitch("Low remote battery", "Remote at 12 %", dev.remoteBattery != null, sounds) { onAction("lowBattery") }
             DevCycle("Network", dev.network?.name?.lowercase() ?: "real", sounds) { onAction("network") }
             DevSwitch("Fixed clock", "Always 9:41", dev.clock != null, sounds) { onAction("clock") }
@@ -560,6 +557,31 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevAction("Write state to the log", "adb logcat -s AxonLauncher", sounds) { onAction("dumpState") }
             DevAction("Turn off all test values", null, sounds) { onAction("resetDev") }
             DevAction("Hide developer options", "Unlock again from About", sounds) { onAction("disable") }
+        }
+    }
+}
+
+/** Build and device facts as one large item. It takes focus like the others but does nothing when pressed. */
+@Composable
+private fun DevStatus(info: List<Pair<String, String>>, sounds: UiSounds, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    LaunchedEffect(focused) { if (focused) sounds.playMove() }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(if (focused) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .focusable(interactionSource = interaction)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for ((label, value) in info) {
+            Row(Modifier.fillMaxWidth()) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = if (focused) scheme.onPrimaryContainer else scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = if (focused) scheme.onPrimaryContainer else scheme.onSurface)
+            }
         }
     }
 }

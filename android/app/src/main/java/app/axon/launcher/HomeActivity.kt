@@ -1002,6 +1002,7 @@ class HomeActivity : ComponentActivity() {
             "rtl" -> devOverrides = d.copy(rtl = !d.rtl)
             "fontScale" -> devOverrides = d.copy(fontScale = if (d.fontScale > 1f) 1f else 1.3f)
             "offlineSearch" -> { devOverrides = d.copy(offlineSearch = !d.offlineSearch); ContentSearch.simulateOffline = devOverrides.offlineSearch }
+            "testTitles" -> { devOverrides = d.copy(testTitles = !d.testTitles); ContentSearch.testTitles = devOverrides.testTitles }
             "simulateUpdate" -> simulateUpdate()
             "simulateUpdateFailure" -> state = state.copy(update = null, updateCheck = UpdateCheck.FAILED)
             "trimMemory" -> @Suppress("DEPRECATION") onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
@@ -1011,7 +1012,7 @@ class HomeActivity : ComponentActivity() {
             "clearHistory" -> { prefs.searchHistory = emptyList(); state = state.copy(searchHistory = emptyList()) }
             "clearUsage" -> { prefs.clearUsage(); state = state.copy(lastUsed = emptyMap()); reloadCatalogAsync() }
             "dumpState" -> dumpState()
-            "resetDev" -> { devOverrides = DevOverrides(); ContentSearch.simulateOffline = false; applyDemo(false); keyLog = emptyList() }
+            "resetDev" -> { devOverrides = DevOverrides(); ContentSearch.simulateOffline = false; ContentSearch.testTitles = false; applyDemo(false); keyLog = emptyList() }
             "disable" -> { developerAction("resetDev"); applyDeveloper(false); state = state.copy(overlay = Overlay.None) }
             else -> Log.w(Axon.TAG, "Unknown developer action: $action")
         }
@@ -1088,6 +1089,10 @@ class HomeActivity : ComponentActivity() {
         if (intent.hasExtra("keys")) devOverrides = devOverrides.copy(keyOverlay = intent.getBooleanExtra("keys", false))
         if (intent.hasExtra("rtl")) devOverrides = devOverrides.copy(rtl = intent.getBooleanExtra("rtl", false))
         if (intent.hasExtra("fontScale")) devOverrides = devOverrides.copy(fontScale = intent.getFloatExtra("fontScale", 1f).coerceIn(0.5f, 2f))
+        intent.getStringExtra("testTitles")?.let { v ->
+            devOverrides = devOverrides.copy(testTitles = v != "off")
+            ContentSearch.testTitles = devOverrides.testTitles
+        }
         if (intent.hasExtra("offlineSearch")) {
             devOverrides = devOverrides.copy(offlineSearch = intent.getBooleanExtra("offlineSearch", false))
             ContentSearch.simulateOffline = devOverrides.offlineSearch
@@ -1205,7 +1210,7 @@ class HomeActivity : ComponentActivity() {
 
         /** Every entry of the developer menu, by the name `--es dev <entry>` uses (docs/DEVELOPERS.md). */
         val DEV_MENU = setOf(
-            "demo", "testProfiles", "testMedia", "testApps", "testInputs", "lowBattery", "network", "clock",
+            "demo", "testProfiles", "testMedia", "testApps", "testInputs", "testTitles", "lowBattery", "network", "clock",
             "grid", "fps", "keys", "rtl", "fontScale",
             "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory",
             "checkUpdate", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
