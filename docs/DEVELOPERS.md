@@ -75,7 +75,7 @@ connected, the app count, the update state and the language and region. Below th
 | Simulations | Update with fake download, failed update check, offline search, low memory |
 | Maintenance | Check for updates now, reconnect services, ask for permissions again, clear search history, reset usage order, write state to the log, turn off all test values, hide the menu |
 
-The whole menu, from top to bottom (demo view, test media and test movies on):
+The whole menu (demo view, test media and test movies on):
 
 <table>
   <tr>
@@ -92,8 +92,6 @@ The whole menu, from top to bottom (demo view, test media and test movies on):
   </tr>
 </table>
 
-The menu opens on the status card, so the facts and the first test switches are visible without scrolling. The
-card takes focus like the other entries but does nothing when pressed.
 
 ### Every menu entry over ADB
 
