@@ -70,10 +70,30 @@ connected, the app count, the update state and the language and region. Below th
 
 | Group | Tools |
 |---|---|
-| Test data | Demo view, test accounts, test media, 20 test apps, 3 test HDMI inputs, low remote battery, network type, fixed clock |
+| Test data | Demo view, test accounts, test media, 20 test apps, 3 test HDMI inputs, test movies, low remote battery, network type, fixed clock |
 | Overlays | 8 dp alignment grid, frame rate, key log, right-to-left layout, 30 % larger text |
 | Simulations | Update with fake download, failed update check, offline search, low memory |
 | Maintenance | Check for updates now, reconnect services, ask for permissions again, clear search history, reset usage order, write state to the log, turn off all test values, hide the menu |
+
+The whole menu, from top to bottom (demo view, test media and test movies on):
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Developer options: the status card with version, Android, device, services, apps, update and language, then Demo view" src="images/developer-1.webp"></td>
+    <td width="50%"><img alt="Test data: test media, test apps, test inputs, test movies, low remote battery, network and fixed clock" src="images/developer-2.webp"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="Overlays: alignment grid, frame rate, key log, right to left and large text" src="images/developer-3.webp"></td>
+    <td width="50%"><img alt="Simulations: update, failed update check, search offline and low memory" src="images/developer-4.webp"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="Maintenance: check for updates, reconnect services, permissions, search history, usage order and log" src="images/developer-5.webp"></td>
+    <td width="50%"><img alt="The end of the menu: turn off all test values and hide developer options" src="images/developer-6.webp"></td>
+  </tr>
+</table>
+
+The menu opens on the status card, so the facts and the first test switches are visible without scrolling. The
+card takes focus like the other entries but does nothing when pressed.
 
 ### Every menu entry over ADB
 
@@ -91,6 +111,7 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Test media | `testMedia` | `--es testMedia on` / `off` |
 | Test apps | `testApps` | `--ei testApps 20` / `0` |
 | Test inputs | `testInputs` | `--ei testInputs 3` / `0` |
+| Test movies | `testTitles` | `--es testTitles on` / `off` |
 | Low remote battery | `lowBattery` | `--ei remoteBattery 12` / `-1` |
 | Network | `network` (next type) | `--es network wifi` |
 | Fixed clock | `clock` | `--es clock 9:41` / `off` |
@@ -115,7 +136,7 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 
 An unknown entry is ignored and logged.
 
-Test values only change what the screen shows. Test accounts, media, apps and inputs never reach Google TV, a
+Test values only change what the screen shows. Test accounts, media, apps, inputs and movies never reach Google TV, a
 media session or the app list on the TV, and a restart of the launcher shows the real data again (only the
 demo view and the unlocked menu are remembered).
 
@@ -134,11 +155,12 @@ Several extras can be combined in one call.
 
 | Extras | What it does |
 |---|---|
-| `--ez demo true` | Demo view for screenshots: every profile shows as "Axon" without a picture, the clock shows 4:20 PM and popular apps come first. Kept until `--ez demo false`. |
+| `--ez demo true` | Demo view for screenshots: every profile shows as "Axon" without a picture, the clock shows 4:20 PM, the weather is always a sunny 21°C and popular apps come first. Kept until `--ez demo false`. |
 | `--es testProfiles on` | Test accounts Alex, Sam, Maximilian-Alexander, Kim and Jo (a long name for layout checks). Your own: `--es testProfiles 'Mia,Noah'`. Off: `--es testProfiles off`. Switching between them only changes the screen. |
-| `--es testMedia on` | Lorem Ipsum playing in the player; play/pause works. Your own: `--es testMedia 'Title|Artist'`. Off: `--es testMedia off`. |
+| `--es testMedia on` | Lorem Ipsum playing in the player, with a plain music note instead of a cover or app icon; play/pause works. Your own: `--es testMedia 'Title|Artist'`. Off: `--es testMedia off`. |
 | `--ei testApps 30` | Adds 30 placeholder apps to the app list and the home row (0 removes them). |
 | `--ei testInputs 3` | Adds HDMI inputs "HDMI 1 (test)" and so on (0 removes them). |
+| `--es testTitles on` | The movie and show search answers every query with public domain films (Nosferatu, A Trip to the Moon and others) instead of JustWatch. Their posters are drawn on the TV from a colour gradient and the title, with no network request, and they have no streaming offers. Titles that contain the query come first. Off: `--es testTitles off`. |
 | `--ei remoteBattery 12` | Shows the remote's battery at 12 % (-1 shows the real level again). |
 | `--es network wifi` | Network icon: `wifi`, `ethernet`, `none`, or `off` for the real one. |
 | `--es clock 9:41` | Fixed clock (24-hour input, shown in the TV's format). `off` shows the real time. |

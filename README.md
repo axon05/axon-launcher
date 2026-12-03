@@ -28,12 +28,12 @@ one press. No computer, no ADB, no new download.
 ## A look around
 
 <p align="center">
-  <img alt="Home screen with the player at the top, a row of app tiles and the round system buttons" src="docs/images/home.webp" width="100%">
+  <img alt="Home screen with a test track in the player at the top, a row of app tiles and the round system buttons" src="docs/images/home.webp" width="100%">
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img alt="Search results for Star Wars from every streaming service" src="docs/images/search.webp"></td>
+    <td width="50%"><img alt="Movie search showing public domain films with placeholder posters, and a row of apps to search in" src="docs/images/search.webp"></td>
     <td width="50%"><img alt="Settings as a side panel over the home screen" src="docs/images/settings.webp"></td>
   </tr>
   <tr>
