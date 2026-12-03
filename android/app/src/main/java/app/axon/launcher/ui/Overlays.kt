@@ -499,6 +499,7 @@ fun AboutPanel(
             }
             DevSection(stringResource(R.string.about_licenses))
             LicenseItem("Axon Launcher", "MIT License · axon05", sounds)
+            LicenseItem("CleanFrame TV", "App and input list, remote buttons · MIT License · Nathan Clark", sounds)
             LicenseItem("Google Sans Flex", "SIL Open Font License 1.1 · Google LLC", sounds)
             LicenseItem("Jetpack Compose, Material 3, AndroidX", "Apache License 2.0 · Google LLC", sounds)
             LicenseItem("Material Symbols", "Apache License 2.0 · Google LLC", sounds)

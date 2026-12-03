@@ -2,6 +2,7 @@
 
 | What | Terms |
 |---|---|
+| From [CleanFrame TV](https://github.com/mdrzn/cleanframe-tv): the app and HDMI input list with saved input names, app launching and opening the previous launcher (`DeviceCatalog.kt`), the remote button service (`KeyRemapService.kt`) and the ADB `config` format with `inputNames` and `buttons` | MIT License, Copyright (c) 2026 Nathan Clark, text in `android/app/src/main/assets/licenses/cleanframe-tv-MIT.txt` (included in the app) |
 | Jetpack Compose, Material 3, AndroidX libraries and Material Symbols icons | Apache License 2.0, text in `android/app/src/main/assets/licenses/apache-2.0.txt` (included in the app) |
 | Gradle wrapper (`android/gradlew`, `android/gradle/wrapper/`) | Apache License 2.0, same text |
 | Google Sans Flex font (`android/app/src/main/res/font/google_sans_flex.ttf`, unmodified) | SIL Open Font License 1.1, text in `android/app/src/main/assets/licenses/google-sans-flex-OFL.txt`; "Google Sans" is a trademark of Google LLC |
