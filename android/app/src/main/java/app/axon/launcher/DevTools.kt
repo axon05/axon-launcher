@@ -38,6 +38,8 @@ data class DevOverrides(
     val fontScale: Float = 1f,
     /** The movie and show search behaves as if offline. */
     val offlineSearch: Boolean = false,
+    /** The movie and show search answers with public domain test titles and drawn posters instead of JustWatch. */
+    val testTitles: Boolean = false,
 ) {
     val active: Boolean get() = this != DevOverrides()
 
@@ -46,6 +48,7 @@ data class DevOverrides(
         testProfiles?.takeIf { it.isNotEmpty() }?.let { list ->
             out = out.copy(profiles = list, profile = list[activeTestProfile.coerceIn(0, list.lastIndex)])
         }
+        // No app behind it, so the player shows a neutral note instead of an app icon or a cover.
         testMedia?.let { out = out.copy(nowPlaying = it) }
         remoteBattery?.let { level ->
             val others = out.batteries.filter { it.kind != DeviceBattery.Kind.REMOTE }
@@ -70,7 +73,7 @@ data class DevOverrides(
         fun testProfiles(names: List<String> = TEST_NAMES): List<ProfileUi> =
             names.filter { it.isNotBlank() }.map { ProfileUi(name = it.trim(), avatarPath = "", account = TEST_ACCOUNT_PREFIX + it.trim().lowercase()) }
 
-        fun testMedia(title: String = "Lorem Ipsum", artist: String = "Dolor Sit Amet", appId: String = "com.spotify.tv.android", playing: Boolean = true) =
+        fun testMedia(title: String = "Lorem Ipsum", artist: String = "Dolor Sit Amet", appId: String = "", playing: Boolean = true) =
             NowPlaying(
                 title = title, artist = artist, appId = appId, appName = "Test", playing = playing, cover = "",
                 positionMs = 42_000L, durationMs = 215_000L, speed = 1f, readAt = SystemClock.elapsedRealtime(),

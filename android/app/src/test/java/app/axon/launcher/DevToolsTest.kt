@@ -47,7 +47,14 @@ class DevToolsTest {
     @Test fun testMediaAndNetworkShowUp() {
         val shown = DevOverrides(testMedia = DevOverrides.testMedia(), network = NetworkKind.NONE).applyTo(real)
         assertEquals("Lorem Ipsum", shown.nowPlaying?.title)
+        assertEquals("", shown.nowPlaying?.appId)   // neutral: no app icon
+        assertEquals("", shown.nowPlaying?.cover)
         assertEquals(NetworkKind.NONE, shown.network)
         assertNull(real.nowPlaying)
+    }
+
+    @Test fun testTitlesAreATestValue() {
+        assertTrue(DevOverrides(testTitles = true).active)
+        assertTrue(DevOverrides(testTitles = true).applyTo(real).dev.testTitles)
     }
 }
