@@ -503,6 +503,8 @@ fun AboutPanel(
             LicenseItem("Jetpack Compose, Material 3, AndroidX", "Apache License 2.0 · Google LLC", sounds)
             LicenseItem("Material Symbols", "Apache License 2.0 · Google LLC", sounds)
             LicenseItem(stringResource(R.string.about_data), "JustWatch", sounds)
+            LicenseItem("Open-Meteo.com", "Weather data · CC BY 4.0", sounds)
+            LicenseItem("ipwho.is", "Location for the weather", sounds)
         }
     }
 }

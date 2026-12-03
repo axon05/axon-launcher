@@ -111,10 +111,19 @@ adb shell cmd locale set-app-locales app.axon.launcher --locales en-US
 
 ## Privacy
 
-- **Search:** Search terms go to the catalogue of [JustWatch](https://www.justwatch.com), and posters come from its
-  image server.
-- **Updates:** The launcher asks GitHub for the latest release every few hours and offers it when there is a newer
-  one. Nothing is installed without your confirmation.
+Axon Launcher has no server of its own and collects nothing. It talks to these services directly from the TV;
+each of them sees the TV's public IP address. Requests name the launcher (`AxonLauncher/<version>`).
+
+- **Search:** Search terms, with the TV's region and language, go to the catalogue of
+  [JustWatch](https://www.justwatch.com), and posters come from its image server.
+- **Weather** (turn it off in **Settings → Weather**): to find the approximate location, the TV's IP address goes
+  to [ipwho.is](https://ipwho.is) every six hours and after the network changes. That location, rounded to about
+  100 m, goes to [Open-Meteo](https://open-meteo.com) for the current weather about every 30 minutes. No GPS and
+  no location permission. Weather data by [Open-Meteo.com](https://open-meteo.com), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Updates:** The launcher asks GitHub for the latest release when it starts, whenever you return to it and every
+  five minutes while it's on screen. A new version is downloaded from GitHub only when you choose **Update**, and
+  nothing is installed without your confirmation.
 - Nothing else leaves the TV.
 - **Accessibility service:** It sees which app is in front and passes every button through unchanged, except
   Home and buttons you assign yourself. It reads screen content only briefly, in the app you pick from Axon's
