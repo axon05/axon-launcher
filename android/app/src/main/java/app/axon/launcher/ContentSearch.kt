@@ -225,7 +225,8 @@ class ContentSearch(private val context: Context) {
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 6000
         readTimeout = 8000
-        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TV")
+        // Says openly who is asking, with a way to get in touch.
+        setRequestProperty("User-Agent", "AxonLauncher/${BuildConfig.VERSION_NAME} (+https://github.com/axon05/axon-launcher)")
     }
 
     private fun read(c: HttpURLConnection): ByteArray = try {
