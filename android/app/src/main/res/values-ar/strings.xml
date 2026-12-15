@@ -119,4 +119,7 @@
     <string name="set_weather">الطقس</string>
     <string name="set_weather_sub">بجانب الساعة، لموقع اتصالك بالإنترنت</string>
     <string name="key_service_description">يجعل Axon Launcher الشاشة الرئيسية في Google TV: زر الرئيسية والشاشة الرئيسية لـ Google TV عند التشغيل يقودان إلى Axon Launcher. اختياريًا يفتح زر المساعد البحث، وتفتح الأزرار المخصصة التطبيقات. تبقى الأزرار الأخرى كما هي. بعد البحث في Axon يكتب الكلمة في التطبيق المختار؛ ولهذا فقط وفي هذا التطبيق فقط يقرأ الشاشة لفترة قصيرة. فيما عدا ذلك يرى فقط التطبيق الظاهر في المقدمة. لا يحفظ ولا يرسل أي شيء.</string>
+    <string name="media_access_title">عرض ما يتم تشغيله</string>
+    <string name="media_access_text">لعرض الموسيقى والفيديوهات من التطبيقات الأخرى أعلى الشاشة الرئيسية، يحتاج Axon Launcher إلى الوصول إلى الإشعارات. يستخدمه فقط لمعرفة ما يتم تشغيله والتحكم في التشغيل.</string>
+    <string name="act_next">التالي</string>
 </resources>
