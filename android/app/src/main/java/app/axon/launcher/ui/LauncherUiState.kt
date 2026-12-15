@@ -137,4 +137,6 @@ data class LauncherState(
     val keyLog: List<String> = emptyList(),
     /** Label -> value rows for the developer menu. */
     val devInfo: List<Pair<String, String>> = emptyList(),
+    /** Network debugging: "http://<address>:<port> · PIN <pin>" while it runs, else null. */
+    val netDebug: String? = null,
 )
