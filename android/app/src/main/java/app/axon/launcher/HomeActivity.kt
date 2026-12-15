@@ -182,6 +182,8 @@ class HomeActivity : ComponentActivity() {
         registerNetworkCallback()
         takeIntent(intent)
         reloadCatalogAsync()
+        // Network debugging stays on across restarts while the developer menu is unlocked (with a new PIN).
+        if (developer && getSharedPreferences(Axon.PREFS, MODE_PRIVATE).getBoolean(NET_DEBUG, false)) startDebugServer()
 
         if (!tv) hideSystemBars()
         setContent {
@@ -358,6 +360,153 @@ class HomeActivity : ComponentActivity() {
         override fun detach() { surface?.detach() }
     }
 
+    // ---- Network debugging (developer menu, see DebugServer) ----
+
+    private var debugServer: DebugServer? = null
+    private var netDebugLabel by mutableStateOf<String?>(null)
+    /** Total time of the last frames (ns), for /api/frames. Filled only while network debugging runs. */
+    private val frameTimes = ArrayDeque<Pair<Long, Long>>()
+    private var frameListener: android.view.Window.OnFrameMetricsAvailableListener? = null
+    private val debugThread by lazy { android.os.HandlerThread("axon-debug-copy").apply { start() } }
+
+    private fun startDebugServer() {
+        if (debugServer != null) return
+        val server = DebugServer(debugHost)
+        debugServer = server
+        server.start()
+        getSharedPreferences(Axon.PREFS, MODE_PRIVATE).edit().putBoolean(NET_DEBUG, true).apply()
+        netDebugLabel = "http://${localAddress() ?: "<TV address>"}:${server.port} · PIN ${server.pin}"
+        frameListener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            val total = metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION)
+            synchronized(frameTimes) {
+                frameTimes.addLast(System.currentTimeMillis() to total)
+                while (frameTimes.size > 1200) frameTimes.removeFirst()
+            }
+        }.also { window.addOnFrameMetricsAvailableListener(it, android.os.Handler(debugThread.looper)) }
+    }
+
+    private fun stopDebugServer() {
+        getSharedPreferences(Axon.PREFS, MODE_PRIVATE).edit().putBoolean(NET_DEBUG, false).apply()
+        val server = debugServer ?: return
+        debugServer = null
+        server.stop()
+        netDebugLabel = null
+        frameListener?.let { runCatching { window.removeOnFrameMetricsAvailableListener(it) } }
+        frameListener = null
+        synchronized(frameTimes) { frameTimes.clear() }
+    }
+
+    /** The TV's IPv4 address in the local network. */
+    private fun localAddress(): String? {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return null
+        val props = cm.getLinkProperties(cm.activeNetwork) ?: return null
+        return props.linkAddresses.map { it.address }.firstOrNull { it is java.net.Inet4Address && !it.isLoopbackAddress }?.hostAddress
+    }
+
+    /** Runs [block] on the main thread and waits for its result (at most [timeoutMs]). */
+    private fun <T> onMain(timeoutMs: Long = 3000, block: () -> T): T? {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var result: T? = null
+        mainHandler.post { try { result = block() } finally { latch.countDown() } }
+        latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        return result
+    }
+
+    private val debugHost = object : DebugServer.Host {
+        override fun status(): String = onMain {
+            val s = present(state)
+            org.json.JSONObject().apply {
+                put("version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                put("screen", s.screen.name)
+                put("overlay", s.overlay.toString().substringBefore("("))
+                put("player", s.nowPlaying?.let { org.json.JSONObject().put("title", it.title).put("app", it.appName).put("playing", it.playing) })
+                put("homeApps", s.homeEntries.size)
+                put("developer", org.json.JSONObject().apply { devInfo().forEach { (k, v) -> put(k, v) } })
+                put("devValues", devOverrides.toString())
+            }.toString()
+        } ?: "{}"
+
+        override fun key(code: Int, hold: Boolean): Boolean {
+            val down = android.os.SystemClock.uptimeMillis()
+            fun send(action: Int, repeat: Int, flags: Int = 0) = onMain {
+                dispatchKeyEvent(KeyEvent(down, android.os.SystemClock.uptimeMillis(), action, code, repeat, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags or KeyEvent.FLAG_FROM_SYSTEM, android.view.InputDevice.SOURCE_DPAD))
+            }
+            send(KeyEvent.ACTION_DOWN, 0)
+            if (hold) {
+                // Like a held remote button: repeats, flagged as a long press, for about 0.7 s.
+                for (r in 1..7) {
+                    Thread.sleep(100)
+                    send(KeyEvent.ACTION_DOWN, r, if (r == 1) KeyEvent.FLAG_LONG_PRESS else 0)
+                }
+            }
+            send(KeyEvent.ACTION_UP, 0)
+            return true
+        }
+
+        override fun dev(entry: String): Boolean = onMain {
+            if (entry in DEV_MENU) { developerAction(entry); true } else false
+        } ?: false
+
+        override fun open(screen: String): Boolean = onMain {
+            developerExtras(Intent().putExtra("open", screen)); true
+        } ?: false
+
+        override fun screenshot(): ByteArray? {
+            val view = window.decorView
+            val w = view.width
+            val h = view.height
+            if (w <= 0 || h <= 0) return null
+            val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var ok = false
+            onMain {
+                android.view.PixelCopy.request(window, bitmap, { result ->
+                    ok = result == android.view.PixelCopy.SUCCESS
+                    latch.countDown()
+                }, android.os.Handler(debugThread.looper))
+            }
+            latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
+            if (!ok) return null
+            // The progress bar has its own surface, which the window copy doesn't contain: copy it and draw it in.
+            val bar = onMain { progressSurface?.takeIf { it.shown && it.width > 0 && it.height > 0 } }
+            if (bar != null) {
+                val pos = IntArray(2)
+                onMain { bar.getLocationInWindow(pos) }
+                val part = android.graphics.Bitmap.createBitmap(bar.width, bar.height, android.graphics.Bitmap.Config.ARGB_8888)
+                val barLatch = java.util.concurrent.CountDownLatch(1)
+                var barOk = false
+                android.view.PixelCopy.request(bar, part, { r -> barOk = r == android.view.PixelCopy.SUCCESS; barLatch.countDown() }, android.os.Handler(debugThread.looper))
+                barLatch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                if (barOk) android.graphics.Canvas(bitmap).drawBitmap(part, pos[0].toFloat(), pos[1].toFloat(), null)
+                part.recycle()
+            }
+            return java.io.ByteArrayOutputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it); it.toByteArray() }
+                .also { bitmap.recycle() }
+        }
+
+        override fun frames(): String {
+            val now = System.currentTimeMillis()
+            val last = synchronized(frameTimes) { frameTimes.filter { now - it.first <= 10_000 }.map { it.second / 1e6 } }
+            val sorted = last.sorted()
+            fun pct(p: Double) = if (sorted.isEmpty()) 0.0 else sorted[((sorted.size - 1) * p).toInt()]
+            return org.json.JSONObject().apply {
+                put("framesLast10s", last.size)
+                put("medianMs", "%.1f".format(java.util.Locale.ROOT, pct(0.5)))
+                put("p90Ms", "%.1f".format(java.util.Locale.ROOT, pct(0.9)))
+                put("maxMs", "%.1f".format(java.util.Locale.ROOT, sorted.lastOrNull() ?: 0.0))
+                put("over16_7ms", last.count { it > 16.7 })
+            }.toString()
+        }
+
+        override fun log(lines: Int): String = try {
+            val p = ProcessBuilder("logcat", "-d", "-v", "time", "-t", lines.toString(), "--pid", android.os.Process.myPid().toString())
+                .redirectErrorStream(true).start()
+            p.inputStream.bufferedReader().readText()
+        } catch (e: Exception) {
+            "log not available: ${e.message}"
+        }
+    }
+
     /** Devkit (a phone): the TV frame fills the screen without status and navigation bars; a swipe shows them. */
     private fun hideSystemBars() {
         val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
@@ -494,6 +643,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        stopDebugServer()
         mainHandler.removeCallbacksAndMessages(null)
         profileSlice.close()
         sounds.release()
@@ -1051,7 +1201,7 @@ class HomeActivity : ComponentActivity() {
     /** What the interface shows: the real state with the demo view and developer test values on top. */
     private fun present(s: LauncherState): LauncherState {
         val shown = devOverrides.applyTo(if (demo) demoState(s) else s)
-        return shown.copy(developer = developer, keyLog = keyLog, devInfo = if (s.overlay == Overlay.Developer) devInfo() else emptyList())
+        return shown.copy(developer = developer, keyLog = keyLog, netDebug = netDebugLabel, devInfo = if (s.overlay == Overlay.Developer) devInfo() else emptyList())
     }
 
     private fun devInfo(): List<Pair<String, String>> = listOf(
@@ -1070,6 +1220,7 @@ class HomeActivity : ComponentActivity() {
             progressSurface?.shown == true -> "${devOverrides.progressBar.label}, on screen"
             else -> "${devOverrides.progressBar.label}, waiting (launcher draws it)"
         },
+        "Network debugging" to (netDebugLabel ?: "off"),
         "Notification access" to if (androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)) "granted" else "not granted",
         "TV frame" to if (tv) "off (TV)" else "16:9 (no TV)",
         "Language / region" to "${resources.configuration.locales[0].toLanguageTag()} / ${android.content.res.Resources.getSystem().configuration.locales[0].country}",
@@ -1127,6 +1278,7 @@ class HomeActivity : ComponentActivity() {
             "trace" -> devOverrides = d.copy(trace = !d.trace)
             "touch" -> devOverrides = d.copy(touch = !d.touch)
             "playerPressGap" -> devOverrides = d.copy(playerPressGap = DevOverrides.PLAYER_PRESS_GAPS.let { it[(it.indexOf(d.playerPressGap) + 1) % it.size] })
+            "netDebug" -> if (debugServer == null) startDebugServer() else stopDebugServer()
             "mediaAccess" -> if (catalog.mediaAccessIntent() != null) state = state.copy(overlay = Overlay.MediaAccessPrompt)
             "simulateUpdate" -> simulateUpdate()
             "simulateUpdateFailure" -> state = state.copy(update = null, updateCheck = UpdateCheck.FAILED)
@@ -1138,7 +1290,7 @@ class HomeActivity : ComponentActivity() {
             "clearUsage" -> { prefs.clearUsage(); state = state.copy(lastUsed = emptyMap()); reloadCatalogAsync() }
             "dumpState" -> dumpState()
             "resetDev" -> { devOverrides = DevOverrides(); ContentSearch.simulateOffline = false; ContentSearch.testTitles = false; applyDemo(false); keyLog = emptyList() }
-            "disable" -> { developerAction("resetDev"); applyDeveloper(false); state = state.copy(overlay = Overlay.None) }
+            "disable" -> { developerAction("resetDev"); stopDebugServer(); applyDeveloper(false); state = state.copy(overlay = Overlay.None) }
             else -> Log.w(Axon.TAG, "Unknown developer action: $action")
         }
     }
@@ -1228,6 +1380,7 @@ class HomeActivity : ComponentActivity() {
         }
         if (intent.hasExtra("barOutline")) devOverrides = devOverrides.copy(barOutline = intent.getBooleanExtra("barOutline", false))
         if (intent.hasExtra("trace")) devOverrides = devOverrides.copy(trace = intent.getBooleanExtra("trace", false))
+        if (intent.hasExtra("netDebug")) { if (intent.getBooleanExtra("netDebug", false)) startDebugServer() else stopDebugServer() }
         if (intent.hasExtra("touch")) devOverrides = devOverrides.copy(touch = intent.getBooleanExtra("touch", true))
         if (intent.hasExtra("playerPressGap")) devOverrides = devOverrides.copy(playerPressGap = intent.getIntExtra("playerPressGap", 350).toLong().coerceIn(100L, 1500L))
         intent.getStringExtra("accent")?.let { v ->
@@ -1344,7 +1497,7 @@ class HomeActivity : ComponentActivity() {
         /** Every entry of the developer menu, by the name `--es dev <entry>` uses (docs/DEVELOPERS.md). */
         val DEV_MENU = setOf(
             "demo", "testProfiles", "testMedia", "testApps", "testInputs", "testTitles", "lowBattery", "network", "clock",
-            "grid", "fps", "keys", "rtl", "fontScale", "barOutline", "progressBar", "trace", "touch", "playerPressGap", "mediaAccess",
+            "grid", "fps", "keys", "rtl", "fontScale", "barOutline", "progressBar", "trace", "touch", "playerPressGap", "mediaAccess", "netDebug",
             "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory",
             "checkUpdate", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
             "open",
@@ -1352,6 +1505,7 @@ class HomeActivity : ComponentActivity() {
         const val DEBUG = "debug"
         private const val DEMO = "demo"
         private const val DEVELOPER = "developer"
+        private const val NET_DEBUG = "netDebug"
         const val ACTION_CONFIG = "app.axon.launcher.action.CONFIG"
         const val OPEN_SEARCH = "openSearch"
         /** Hide a paused player after this long without playback. */
