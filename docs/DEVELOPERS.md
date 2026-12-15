@@ -8,6 +8,7 @@ see the [README](../README.md).
 - [A phone as a devkit](#a-phone-as-a-devkit)
 - [Developer menu](#developer-menu)
 - [Debug and test commands](#debug-and-test-commands)
+- [Network debugging](#network-debugging)
 - [Logs](#logs)
 - [Releases and automatic updates](#releases-and-automatic-updates)
 - [Project layout](#project-layout)
@@ -99,36 +100,46 @@ opens the app.
 Open **Settings → About Axon Launcher** and press the **Axon Launcher** version entry five times quickly. The
 **Developer options** appear in About from then on (or unlock them with `--ez developer true`).
 
-The menu shows the version, Android version, device, whether the Home button service and the media listener are
-connected, the app count, the update state, the display mode (resolution, refresh rate, HDR), cores, ABI and memory,
-where the progress bar is drawn, notification access, the TV frame and the language and region. Below that, switches for every tool:
+<img alt="Developer options: the status card with version, Android, device, services, apps, update and language, then Demo view" src="images/developer-1.webp" width="50%">
 
-| Group | Tools |
-|---|---|
-| Test data | Demo view, test accounts, test media, 20 test apps, 3 test HDMI inputs, test movies, low remote battery, network type, fixed clock |
-| Overlays | 8 dp alignment grid, frame rate, key log, right-to-left layout, 30 % larger text, progress bar outline |
-| Performance | Progress bar (own thread, own thread with GPU, in the launcher), diagnostic log |
-| Devkit | Touch, player presses (250 to 700 ms apart) |
-| Simulations | Update with fake download, failed update check, offline search, low memory |
-| Maintenance | Check for updates now, reconnect services, ask for permissions again, ask for media access, clear search history, reset usage order, write state to the log, turn off all test values, hide the menu |
+Every entry, in menu order:
 
-The whole menu (demo view, test media and test movies on):
-
-<table>
-  <tr>
-    <td width="50%"><img alt="Developer options: the status card with version, Android, device, services, apps, update and language, then Demo view" src="images/developer-1.webp"></td>
-    <td width="50%"><img alt="Test data: test media, test apps, test inputs, test movies, low remote battery, network and fixed clock" src="images/developer-2.webp"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img alt="Overlays: alignment grid, frame rate, key log, right to left and large text" src="images/developer-3.webp"></td>
-    <td width="50%"><img alt="Simulations: update, failed update check, search offline and low memory" src="images/developer-4.webp"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img alt="Maintenance: check for updates, reconnect services, permissions, search history, usage order and log" src="images/developer-5.webp"></td>
-    <td width="50%"><img alt="The end of the menu: turn off all test values and hide developer options" src="images/developer-6.webp"></td>
-  </tr>
-</table>
-
+| Group | Entry | Function |
+|---|---|---|
+| Status | Status card | Version, Android, device, Home button service, media listener, app and input count, update state, display mode (resolution, refresh rate, HDR), cores, ABI and memory, where the progress bar is drawn, network debugging, notification access, TV frame, language and region |
+| Test data | Demo view | Every profile shows as "Axon" without a picture, the clock shows 4:20 PM, the weather is a sunny 21 °C and popular apps come first (for screenshots) |
+| | Test accounts | Alex, Sam, Maximilian-Alexander, Kim and Jo instead of the Google TV profiles |
+| | Test media | Lorem Ipsum playing in the player; play/pause and the multi-press gestures only change the screen |
+| | Test apps | Adds 20 placeholder apps to all apps and the home row |
+| | Test inputs | Adds 3 HDMI inputs |
+| | Test movies | The movie and show search answers with public domain films and drawn posters |
+| | Low remote battery | The remote's battery at 12 % |
+| | Network | Network icon: Wi-Fi, Ethernet, none or the real one (cycles) |
+| | Fixed clock | The clock always shows 9:41 |
+| Overlays | Alignment grid | 8 dp grid with stronger lines every 48 dp |
+| | Frame rate | Frames per second in the top left corner |
+| | Key log | The last six remote buttons that reach the launcher |
+| | Right to left | Mirrored layout, as for Arabic |
+| | Large text | Text 30 % larger |
+| | Progress bar outline | Tints the progress bar's own surface, margin included |
+| Performance | Progress bar | Where the player's progress bar is drawn: own thread (default, in software), own thread with GPU, or in the launcher (cycles) |
+| | Network debugging | Control and inspect the launcher from a browser in the same network; shows the address and a PIN (see [Network debugging](#network-debugging)) |
+| | Diagnostic log | Recompositions, touches, progress bar hand-over and player presses under `adb logcat -s AxonTrace` |
+| Devkit | Touch | Taps, holds and swipes on touch screens on or off |
+| | Player presses | Time between presses on the player that still count together: 250, 350, 500 or 700 ms (cycles) |
+| Simulations | Simulate an update | Update window with a made-up version 9.9.9 and a six-second fake download; nothing is installed |
+| | Simulate a failed update check | Settings → Check for updates shows "GitHub can't be reached" |
+| | Search offline | The movie and show search fails as if offline |
+| | Simulate low memory | Releases cached artwork, as on low memory |
+| Maintenance | Check for updates now | Asks GitHub for a new release right away |
+| | Reconnect services | Reconnects the Home button service and the media listener |
+| | Ask for permissions again | Runs the first-start prompts again |
+| | Ask for media access | Shows the notification access prompt for the player |
+| | Clear search history | Clears the search history |
+| | Reset usage order | Forgets when apps were last opened |
+| | Write state to the log | Writes the visible state to `adb logcat -s AxonLauncher` |
+| | Turn off all test values | Turns off every test value and the demo view |
+| | Hide developer options | Turns off all test values and hides the menu until it's unlocked again |
 
 ### Every menu entry over ADB
 
@@ -160,6 +171,7 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Diagnostic log | `trace` | `--ez trace true` |
 | Touch | `touch` | `--ez touch false` |
 | Player presses | `playerPressGap` (next gap) | `--ei playerPressGap 350` |
+| Network debugging | `netDebug` | `--ez netDebug true` |
 | Simulate an update | `simulateUpdate` | `--ez simulateUpdate true` |
 | Simulate a failed update check | `simulateUpdateFailure` | `--ez simulateUpdateFailure true` |
 | Search offline | `offlineSearch` | `--ez offlineSearch true` |
@@ -223,6 +235,7 @@ Several extras can be combined in one call.
 |---|---|
 | `--es progressBar own` | Where the player's progress bar is drawn. `own` (default): its own surface, in software on its own thread; the launcher's window doesn't redraw while music plays. `gpu`: its own surface, drawn with the GPU on the launcher's render thread. `launcher`: in the launcher, which redraws every frame while playing. Below Android 10 always `launcher`. |
 | `--ez trace true` | Diagnostic log under `AxonTrace`: recompositions, touch gestures, progress bar hand-over. |
+| `--ez netDebug true` | Starts [network debugging](#network-debugging) (`false` stops it). The PIN is shown in the developer menu. |
 | `--ez touch false` | Turns off taps, holds and swipes on touch screens. |
 | `--ei playerPressGap 350` | Longest pause between presses on the player that still counts them together (100 to 1500 ms). |
 
@@ -298,6 +311,47 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es config \
 - `buttons`: Android key code → app package or input id. Home, Back, the D-pad, OK, volume and power can't be
   assigned. To find a button's key code, turn on `--ez debug true` and press it while watching the log.
 
+## Network debugging
+
+Control and inspect the launcher from any computer in the same network, without ADB. For development only: off
+by default, and only available while the developer menu is unlocked.
+
+1. Developer menu → **Network debugging** (or `--ez netDebug true`).
+2. The entry and the status card show the address and a PIN, e.g. `http://192.168.178.50:8765 · PIN 552635`.
+3. Open the address in a browser and enter the PIN.
+
+The page has a remote (also arrow keys, Enter and Esc on the keyboard), Hold OK, Back and Play/pause, buttons for
+screens and every developer entry, a screenshot (optionally live, once a second), the status, frame times and the
+log.
+
+**Security:** every API request needs the PIN (`?pin=` or the header `X-Axon-Pin`). After six wrong PINs in a row
+every request is refused for 30 seconds. The PIN is new on every start. The server runs on plain HTTP in the local
+network; turn it off when you're done. Hiding the developer menu turns it off too. While it's on, it stays on
+across restarts of the launcher (with a new PIN).
+
+| Request | What it does |
+|---|---|
+| `GET /` | The control page |
+| `GET /api/status` | JSON: version, screen, overlay, player, home app count, the developer status card and the developer values |
+| `POST /api/key?code=DPAD_RIGHT` | A remote button, as if pressed (`DPAD_UP/DOWN/LEFT/RIGHT`, `DPAD_CENTER`, `BACK`, `MEDIA_PLAY_PAUSE`, any `KEYCODE_` name). `&hold=1` holds it for 0.7 s |
+| `POST /api/dev?entry=fps` | Runs a developer menu entry (the `<entry>` names [above](#every-menu-entry-over-adb)) |
+| `POST /api/open?screen=allApps` | Opens `home`, `search`, `allApps`, `settings`, `profiles`, `inputs`, `about`, `developer` or `update` |
+| `GET /api/screenshot` | PNG of the launcher, progress bar included (only the launcher's window, not other apps) |
+| `GET /api/frames` | JSON: frames in the last 10 s, median, 90th percentile and longest frame time, frames over 16.7 ms |
+| `GET /api/log?lines=200` | The launcher's own log lines (1 to 2000) |
+
+```bash
+TV=http://192.168.178.50:8765; PIN=552635
+curl "$TV/api/status?pin=$PIN"
+curl -X POST "$TV/api/key?code=DPAD_RIGHT&pin=$PIN"
+curl -X POST "$TV/api/key?code=DPAD_CENTER&hold=1&pin=$PIN"
+curl -o screen.png "$TV/api/screenshot?pin=$PIN"
+curl "$TV/api/frames?pin=$PIN"
+```
+
+Keys go only to the launcher, not to other apps. Answers: 200 done, 400 unknown key or entry, 401 wrong PIN, 429
+blocked after wrong PINs.
+
 ## Logs
 
 Everything the launcher logs uses the tag `AxonLauncher`:
@@ -317,6 +371,7 @@ Useful lines:
 | `Update check failed` / `Update installed` | Result of the update check and of an installation. |
 | `Weather: …` | Weather lookups: location from the IP address (with `--ez debug true`) and failures. |
 | `Backup: …` | Export and restore of the settings. |
+| `Network debugging on port 8765` / `… off` | The network debugging server started or stopped. |
 | `State: …` | Output of `--ez dumpState true` or **Write state to the log**. |
 
 With the diagnostic log on (`--ez trace true`): `adb logcat -s AxonTrace`.
