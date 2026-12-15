@@ -76,6 +76,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -162,7 +167,7 @@ fun HomeScreen(
     val calm = remember { MotionScheme.standard() }
     val labelSpec = calm.defaultSpatialSpec<Float>()
     val labelFade = calm.defaultEffectsSpec<Float>()
-    val pitchPx = with(LocalDensity.current) { (TILE + TILE_GAP).toPx() }
+    TraceRecompose("HomeScreen")
 
     val entries = state.homeEntries
     val tileCount = entries.size + 1 // + all apps
@@ -184,9 +189,11 @@ fun HomeScreen(
         label = "rowBack",
     )
 
-    val top = if (hasPlayer) topIdx.coerceIn(0, 1) else 0
-    val tile = tileIdx.coerceIn(0, tileCount - 1)
-    val sys = if (actions.isEmpty()) -1 else sysIdx.coerceIn(0, actions.lastIndex)
+    // Handlers (remote, touch, effects) run after the composition that created them: they read the newest state
+    // and selection when they run. The composition itself doesn't read the selection, so moving it recomposes only
+    // the parts that show it (two tiles, the label, the footer hints), not the whole screen.
+    val liveState = rememberUpdatedState(state)
+    fun now() = HomeNow(liveState.value, selection)
 
     LaunchedEffect(hasPlayer) {
         if (!hasPlayer && topIdx != 0) topIdx = 0
@@ -221,59 +228,94 @@ fun HomeScreen(
         }
     }
 
-    // Keep the selected tile fully visible, scrolling only as much as needed.
-    LaunchedEffect(tile, tileCount) {
-        val info = listState.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.index == tile }
-        if (item == null) {
-            listState.scrollToItem((tile - 1).coerceAtLeast(0))
-            return@LaunchedEffect
+    // Keep the selected tile fully visible, scrolling only as much as needed (a new move cancels the last scroll).
+    LaunchedEffect(tileCount) {
+        snapshotFlow { tileIdx.coerceIn(0, tileCount - 1) }.collectLatest { tile ->
+            val info = listState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == tile }
+            if (item == null) {
+                listState.scrollToItem((tile - 1).coerceAtLeast(0))
+                return@collectLatest
+            }
+            val end = info.viewportEndOffset - info.afterContentPadding
+            val delta = when {
+                item.offset < 0 -> item.offset.toFloat()
+                item.offset + item.size > end -> (item.offset + item.size - end).toFloat()
+                else -> 0f
+            }
+            if (delta != 0f) listState.animateScrollBy(delta, scrollSpec)
         }
-        val end = info.viewportEndOffset - info.afterContentPadding
-        val delta = when {
-            item.offset < 0 -> item.offset.toFloat()
-            item.offset + item.size > end -> (item.offset + item.size - end).toFloat()
-            else -> 0f
-        }
-        if (delta != 0f) listState.animateScrollBy(delta, scrollSpec)
-    }
-
-    // Label above the row: glides from the old tile to the new one, cross-fading the names.
-    val title = when {
-        zone != Zone.APPS -> ""
-        tile < entries.size -> entries[tile].name
-        else -> stringResource(R.string.all_apps)
-    }
-    val labelShift = remember { Animatable(0f) }
-    val labelFadeIn = remember { Animatable(1f) }
-    var labelTile by remember { mutableIntStateOf(tile) }
-    var shownTitle by remember { mutableStateOf(title) }
-    var previousTitle by remember { mutableStateOf("") }
-    var labelDir by remember { mutableIntStateOf(1) }
-    LaunchedEffect(title, tile) {
-        val steps = labelTile - tile
-        labelTile = tile
-        if (title != shownTitle) {
-            previousTitle = shownTitle
-            shownTitle = title
-            labelDir = if (steps > 0) -1 else 1
-            launch { labelFadeIn.snapTo(0f); labelFadeIn.animateTo(1f, labelFade) }
-        }
-        if (steps == 0) return@LaunchedEffect
-        labelShift.snapTo((labelShift.value + steps * pitchPx).coerceIn(-2 * pitchPx, 2 * pitchPx))
-        labelShift.animateTo(0f, labelSpec)
     }
 
     fun move(newZone: Zone) { zone = newZone; sounds.playMove() }
 
-    fun activate() {
+    // The player works like earbuds: presses (OK or taps) are counted until a short pause, then 1 plays or
+    // pauses, 2 skips to the next track and 3 or more go back (most apps restart the track first).
+    var playerPresses by remember { mutableStateOf(PlayerPresses()) }
+    fun pressPlayer() {
         sounds.playSelect()
+        playerPresses.job?.cancel()
+        val count = playerPresses.count + 1
+        val job = scope.launch {
+            delay(liveState.value.dev.playerPressGap)
+            playerPresses = PlayerPresses()
+            onMediaAction(when (count) { 1 -> "toggle"; 2 -> "next"; else -> "prev" })
+        }
+        playerPresses = PlayerPresses(count, job)
+    }
+
+    fun activate() {
+        val n = now()
         when (zone) {
-            Zone.APPS -> if (tile < entries.size) onLaunchEntry(entries[tile]) else onOpenAllApps()
-            Zone.SYSTEM -> if (sys >= 0) onSystemAction(actions[sys])
-            Zone.TOP -> if (top == 1 && hasPlayer) onMediaAction("toggle") else onOpenProfiles()
+            Zone.APPS -> { sounds.playSelect(); if (n.tile < n.entries.size) onLaunchEntry(n.entries[n.tile]) else onOpenAllApps() }
+            Zone.SYSTEM -> if (n.sys >= 0) { sounds.playSelect(); onSystemAction(n.actions[n.sys]) }
+            Zone.TOP -> if (n.top == 1 && n.hasPlayer) pressPlayer() else { sounds.playSelect(); onOpenProfiles() }
         }
     }
+
+    // Touch (a phone as devkit): a tap selects like the remote and acts at once; holding a tile opens its options.
+    // Only while the home screen itself shows: the search and all apps leave parts of it under their gaps.
+    fun touchable() = liveState.value.let { it.screen == Screen.HOME && it.overlay == Overlay.None }
+    fun tapTile(i: Int) {
+        if (!touchable()) return
+        val n = now()
+        val movingNow = liveState.value.movingAppId
+        if (movingNow != null) {
+            // Moving a tile: tap where it should go, tap the tile itself to finish.
+            val from = n.entries.indexOfFirst { it.appId == movingNow }
+            if (i == from || i >= n.entries.size || from < 0) { sounds.playSelect(); onFinishMoving() } else { sounds.playMove(); onMoveBy(i - from) }
+            return
+        }
+        zone = Zone.APPS
+        tileIdx = i
+        activate()
+    }
+    fun holdTile(i: Int) {
+        val n = now()
+        if (!touchable() || liveState.value.movingAppId != null || i >= n.entries.size) return
+        zone = Zone.APPS
+        tileIdx = i
+        sounds.playMenu()
+        onOpenOptions(n.entries[i])
+    }
+    fun tapSystem(i: Int) {
+        if (!touchable() || liveState.value.movingAppId != null || i !in now().actions.indices) return
+        zone = Zone.SYSTEM
+        sysIdx = i
+        activate()
+    }
+    fun tapTop(player: Boolean, hold: Boolean) {
+        if (!touchable() || liveState.value.movingAppId != null || (player && !now().hasPlayer)) return
+        zone = Zone.TOP
+        topIdx = if (player) 1 else 0
+        if (player && hold) { sounds.playSelect(); onMediaAction("open") } else activate()
+    }
+    // Created once: the top bar and tiles keep the same callbacks and don't recompose for them.
+    val avatarSelected = remember { { zone == Zone.TOP && now().top == 0 } }
+    val playerSelected = remember { { zone == Zone.TOP && now().top == 1 && now().hasPlayer } }
+    val onProfileTap = remember { { tapTop(player = false, hold = false) } }
+    val onPlayerTap = remember { { tapTop(player = true, hold = false) } }
+    val onPlayerHold = remember { { tapTop(player = true, hold = true) } }
 
     // Edit mode: the selection follows the tile being moved.
     val movingId = state.movingAppId
@@ -284,7 +326,8 @@ fun HomeScreen(
 
     /** Keys while moving a tile: left/right moves it, OK finishes (Back is handled by LauncherApp). */
     fun onMoveKey(e: KeyEvent): Boolean {
-        val i = entries.indexOfFirst { it.appId == movingId }
+        val n = now()
+        val i = n.entries.indexOfFirst { it.appId == liveState.value.movingAppId }
         if (e.key in OK_KEYS) {
             if (e.type == KeyEventType.KeyUp) { sounds.playSelect(); onFinishMoving() }
             return true
@@ -292,19 +335,19 @@ fun HomeScreen(
         if (e.type != KeyEventType.KeyDown) return false
         when (e.key) {
             Key.DirectionLeft -> if (i > 0) { sounds.playMove(); onMoveBy(-1) } else bump(rowShake, -1f)
-            Key.DirectionRight -> if (i in 0 until entries.lastIndex) { sounds.playMove(); onMoveBy(1) } else bump(rowShake, 1f)
+            Key.DirectionRight -> if (i in 0 until n.entries.lastIndex) { sounds.playMove(); onMoveBy(1) } else bump(rowShake, 1f)
             Key.DirectionUp, Key.DirectionDown -> sounds.playEdge()
             else -> return false
         }
         return true
     }
 
-
-
     fun onKey(e: KeyEvent): Boolean {
+        val live = liveState.value
         // While searching, the search handles the remote.
-        if (searching) return false
-        if (movingId != null) return onMoveKey(e)
+        if (live.overlay == Overlay.Search) return false
+        if (live.movingAppId != null) return onMoveKey(e)
+        val n = now()
         if (e.key in OK_KEYS) {
             when (e.type) {
                 KeyEventType.KeyDown -> {
@@ -313,15 +356,17 @@ fun HomeScreen(
                         (e.nativeKeyEvent.isLongPress || SystemClock.uptimeMillis() - okDownAt >= LONG_PRESS_MS)
                     ) {
                         when {
-                            zone == Zone.APPS && tile < entries.size -> {
+                            zone == Zone.APPS && n.tile < n.entries.size -> {
                                 // Opens while OK is still held. The menu only reacts to presses that start on
                                 // it, so this hold's repeats and release can't trigger an item.
                                 longFired = true
                                 sounds.playMenu()
-                                onOpenOptions(entries[tile])
+                                onOpenOptions(n.entries[n.tile])
                             }
-                            zone == Zone.TOP && top == 1 && hasPlayer -> {
+                            zone == Zone.TOP && n.top == 1 && n.hasPlayer -> {
                                 longFired = true
+                                playerPresses.job?.cancel()
+                                playerPresses = PlayerPresses()
                                 sounds.playSelect()
                                 onMediaAction("open")
                             }
@@ -339,6 +384,7 @@ fun HomeScreen(
         if (e.type != KeyEventType.KeyDown) return false
         // Drop stale key repeats (~20/s) so the selection stops as soon as the key is released.
         if (e.nativeKeyEvent.repeatCount > 0 && SystemClock.uptimeMillis() - e.nativeKeyEvent.eventTime > STALE_REPEAT_MS) return true
+        val (tile, top, sys) = Triple(n.tile, n.top, n.sys)
         when (e.key) {
             Key.DirectionLeft -> when (zone) {
                 Zone.APPS -> if (tile > 0) { tileIdx = tile - 1; sounds.playMove() } else bump(rowShake, -1f)
@@ -346,18 +392,18 @@ fun HomeScreen(
                 Zone.TOP -> if (top > 0) { topIdx = 0; sounds.playMove() } else sounds.playEdge()
             }
             Key.DirectionRight -> when (zone) {
-                Zone.APPS -> if (tile < tileCount - 1) { tileIdx = tile + 1; sounds.playMove() } else bump(rowShake, 1f)
-                Zone.SYSTEM -> if (sys < actions.lastIndex) { sysIdx = sys + 1; sounds.playMove() } else bump(sysShake, 1f)
-                Zone.TOP -> if (hasPlayer && top == 0) { topIdx = 1; sounds.playMove() } else sounds.playEdge()
+                Zone.APPS -> if (tile < n.tileCount - 1) { tileIdx = tile + 1; sounds.playMove() } else bump(rowShake, 1f)
+                Zone.SYSTEM -> if (sys < n.actions.lastIndex) { sysIdx = sys + 1; sounds.playMove() } else bump(sysShake, 1f)
+                Zone.TOP -> if (n.hasPlayer && top == 0) { topIdx = 1; sounds.playMove() } else sounds.playEdge()
             }
             Key.DirectionUp -> when (zone) {
-                Zone.APPS -> { topIdx = if (hasPlayer && tile > 0) 1 else 0; move(Zone.TOP) }
+                Zone.APPS -> { topIdx = if (n.hasPlayer && tile > 0) 1 else 0; move(Zone.TOP) }
                 Zone.SYSTEM -> move(Zone.APPS)
                 Zone.TOP -> sounds.playEdge()
             }
             Key.DirectionDown -> when (zone) {
                 Zone.TOP -> move(Zone.APPS)
-                Zone.APPS -> if (actions.isNotEmpty()) { sysIdx = actions.size / 2; move(Zone.SYSTEM) } else sounds.playEdge()
+                Zone.APPS -> if (n.actions.isNotEmpty()) { sysIdx = n.actions.size / 2; move(Zone.SYSTEM) } else sounds.playEdge()
                 Zone.SYSTEM -> sounds.playEdge()
             }
             else -> return false
@@ -387,12 +433,16 @@ fun HomeScreen(
             },
             appArt = appArt,
             network = state.network,
-            avatarSelected = zone == Zone.TOP && top == 0,
+            avatarSelected = avatarSelected,
             pulse = pulse,
             // While searching, the search bar takes the player's spot.
             nowPlaying = state.nowPlaying,
             playerSuppressed = searching,
-            playerSelected = zone == Zone.TOP && top == 1 && hasPlayer,
+            playerSelected = playerSelected,
+            playerBarDetached = state.visible && state.screen == Screen.HOME && state.overlay == Overlay.None && state.movingAppId == null,
+            onProfileTap = onProfileTap,
+            onPlayerTap = onPlayerTap,
+            onPlayerHold = onPlayerHold,
             modifier = Modifier.onGloballyPositioned { searchBridge.topBarBounds = it.boundsInRoot() },
         )
 
@@ -414,49 +464,7 @@ fun HomeScreen(
                 .drawWithContent { if (!searching) drawContent() },
         ) {
 
-        // Both labels are BasicText with colour lambdas, so the cross-fade needs no layer. Positions are set in
-        // the layout phase from the scroll state, so nothing recomposes per frame.
-        val titleColor = scheme.primary
-        val drift = with(LocalDensity.current) { 28.dp.toPx() }
-        Box(Modifier.fillMaxWidth().height(36.dp)) {
-            @Composable
-            fun TitleText(text: String, alpha: () -> Float, offset: () -> Float) {
-                if (text.isEmpty()) return
-                BasicText(
-                    text = text,
-                    style = type.headlineSmall,
-                    color = { titleColor.copy(alpha = alpha().coerceIn(0f, 1f)) },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.layout { measurable, constraints ->
-                        val p = measurable.measure(constraints.copy(minWidth = 0))
-                        layout(constraints.maxWidth, p.height) {
-                            // Anchored to labelTile, which changes together with the glide's start offset,
-                            // so the label never shows one frame at the new tile early.
-                            val info = listState.layoutInfo
-                            val item = info.visibleItemsInfo.firstOrNull { it.index == labelTile }
-                            // Aligned with the tile's left edge.
-                            val left = if (item != null) info.beforeContentPadding + item.offset else ROW_PAD.roundToPx()
-                            val x = (left + labelShift.value + offset()).roundToInt()
-                                .coerceIn(ROW_PAD.roundToPx() / 2, (constraints.maxWidth - p.width - ROW_PAD.roundToPx() / 2).coerceAtLeast(0))
-                            p.place(x, 0)
-                        }
-                    },
-                )
-            }
-            // Outgoing label: fades out quickly and drifts back.
-            TitleText(
-                previousTitle,
-                alpha = { 1f - labelFadeIn.value * 1.6f },
-                offset = { -labelDir * drift * labelFadeIn.value },
-            )
-            // Incoming label: fades in from the direction of travel.
-            TitleText(
-                shownTitle,
-                alpha = { labelFadeIn.value },
-                offset = { labelDir * drift * (1f - labelFadeIn.value) },
-            )
-        }
+        RowLabel(selection, entries, listState)
 
         if (entries.isEmpty() && state.allEntries.isEmpty()) {
             // First start: apps are still loading, show a loading indicator.
@@ -466,14 +474,15 @@ fun HomeScreen(
         } else {
             LazyRow(
                 state = listState,
-                userScrollEnabled = false,
+                // Swipes scroll the row (touch); the remote scrolls it through the selection.
+                userScrollEnabled = true,
                 contentPadding = PaddingValues(horizontal = ROW_PAD, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
                 modifier = Modifier.fillMaxWidth().offset { IntOffset(rowShake.value.roundToInt(), 0) },
             ) {
                 itemsIndexed(entries, key = { _, e -> e.appId }) { i, e ->
                     val moving = e.appId == movingId
-                    val isSelected = zone == Zone.APPS && tile == i
+                    val isSelected = rememberSelected(i) { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == i }
                     HomeTile(
                         entry = e,
                         appArt = appArt,
@@ -485,19 +494,22 @@ fun HomeScreen(
                         // Lifted and selected tiles draw above their neighbours.
                         modifier = Modifier
                             .zIndex(when { moving -> 2f; isSelected -> 1f; else -> 0f })
-                            .animateItem(placementSpec = motion.defaultSpatialSpec()),
+                            .animateItem(placementSpec = motion.defaultSpatialSpec())
+                            .tapOrHold({ tapTile(i) }, { holdTile(i) }),
                     )
                 }
                 item(key = "__all_apps__") {
                     HomeTile(
                         entry = null,
                         appArt = appArt,
-                        selected = zone == Zone.APPS && tile == entries.size,
+                        selected = rememberSelected(entries.size) { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == entries.size },
                         running = false,
                         pulse = pulse,
                         tileSize = TILE,
                         // All apps grows out of this tile and shrinks back into it.
-                        modifier = Modifier.onGloballyPositioned { onAllAppsBounds(it.boundsInRoot()) },
+                        modifier = Modifier
+                            .onGloballyPositioned { onAllAppsBounds(it.boundsInRoot()) }
+                            .tapOrHold({ tapTile(entries.size) }),
                     )
                 }
             }
@@ -523,18 +535,7 @@ fun HomeScreen(
                     .drawWithContent { if (!searching) drawContent() },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-                    val sysLabel = if (zone == Zone.SYSTEM && sys >= 0) stringResource(actions[sys].label) else ""
-                    AnimatedContent(
-                        targetState = sysLabel,
-                        transitionSpec = { fadeIn(labelFade) togetherWith fadeOut(labelFade) },
-                        label = "sysLabel",
-                    ) { label ->
-                        if (label.isNotEmpty()) {
-                            Text(text = label, style = type.titleSmall, color = scheme.primary)
-                        }
-                    }
-                }
+                DockLabel(selection, actions)
                 Spacer(Modifier.height(6.dp))
                 // The system buttons in one pill (surfaceContainerHigh).
                 Surface(shape = CircleShape, color = scheme.surfaceContainerHigh) {
@@ -544,7 +545,11 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         actions.forEachIndexed { i, action ->
-                            SystemButton(action = action, selected = zone == Zone.SYSTEM && sys == i, pulse = pulse, badge = action == SystemAction.SETTINGS && state.update != null)
+                            SystemButton(
+                                action = action, selected = rememberSelected(i) { zone == Zone.SYSTEM && sysIdx.coerceIn(0, actions.lastIndex) == i }, pulse = pulse,
+                                badge = action == SystemAction.SETTINGS && state.update != null,
+                                modifier = Modifier.tapOrHold({ tapSystem(i) }),
+                            )
                         }
                     }
                 }
@@ -556,16 +561,18 @@ fun HomeScreen(
         // Leave room for the footer so it never covers a tile or button.
         Spacer(Modifier.height(FOOTER_HEIGHT))
     }
-        val onApp = zone == Zone.APPS && tile < entries.size
         val activeMedia = state.nowPlaying
-        val onPlayer = zone == Zone.TOP && top == 1 && activeMedia != null
         // While searching, the search draws the same footer above its results.
         if (!searching) ScreenFooter(state.batteries, Modifier.align(Alignment.BottomCenter)) {
+            val n = now()
+            val onApp = zone == Zone.APPS && n.tile < n.entries.size
+            val onPlayer = zone == Zone.TOP && n.top == 1 && activeMedia != null
             if (movingId != null) {
                 KeyHint(keyLabel = "◀ ▶", actionLabel = stringResource(R.string.act_move))
                 KeyHint(keyLabel = "OK", actionLabel = stringResource(R.string.act_done))
             } else if (onPlayer && activeMedia != null) {
                 KeyHint(keyLabel = stringResource(R.string.key_hold_ok), actionLabel = stringResource(R.string.act_open))
+                KeyHint(keyLabel = "2× OK", actionLabel = stringResource(R.string.act_next))
                 KeyHint(keyLabel = "OK", actionLabel = if (activeMedia.playing) stringResource(R.string.act_pause) else stringResource(R.string.act_play))
             } else {
                 if (onApp) KeyHint(keyLabel = stringResource(R.string.key_hold_ok), actionLabel = stringResource(R.string.act_options))
@@ -575,14 +582,102 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Name of the selected tile above the row. It reads the selection itself, so moving it recomposes this label and
+ * the two tiles involved, not the home screen.
+ */
+@Composable
+private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, listState: LazyListState) {
+    val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    // Standard spatial spring for the label (no bounce, which looks restless on text).
+    val calm = remember { MotionScheme.standard() }
+    val labelSpec = calm.defaultSpatialSpec<Float>()
+    val labelFade = calm.defaultEffectsSpec<Float>()
+    val pitchPx = with(LocalDensity.current) { (TILE + TILE_GAP).toPx() }
+    // Label above the row: glides from the old tile to the new one, cross-fading the names.
+    val tile = selection.tile.coerceIn(0, entries.size)
+    val allApps = stringResource(R.string.all_apps)
+    val title = when {
+        selection.zone != Zone.APPS -> ""
+        tile < entries.size -> entries[tile].name
+        else -> allApps
+    }
+    val labelShift = remember { Animatable(0f) }
+    val labelFadeIn = remember { Animatable(1f) }
+    var labelTile by remember { mutableIntStateOf(tile) }
+    var shownTitle by remember { mutableStateOf(title) }
+    var previousTitle by remember { mutableStateOf("") }
+    var labelDir by remember { mutableIntStateOf(1) }
+    LaunchedEffect(title, tile) {
+        val steps = labelTile - tile
+        labelTile = tile
+        if (title != shownTitle) {
+            previousTitle = shownTitle
+            shownTitle = title
+            labelDir = if (steps > 0) -1 else 1
+            launch { labelFadeIn.snapTo(0f); labelFadeIn.animateTo(1f, labelFade) }
+        }
+        if (steps == 0) return@LaunchedEffect
+        labelShift.snapTo((labelShift.value + steps * pitchPx).coerceIn(-2 * pitchPx, 2 * pitchPx))
+        labelShift.animateTo(0f, labelSpec)
+    }
+
+    // Both labels are BasicText with colour lambdas, so the cross-fade needs no layer. Positions are set in
+    // the layout phase from the scroll state, so nothing recomposes per frame.
+    val titleColor = scheme.primary
+    val drift = with(LocalDensity.current) { 28.dp.toPx() }
+    Box(Modifier.fillMaxWidth().height(36.dp)) {
+        @Composable
+        fun TitleText(text: String, alpha: () -> Float, offset: () -> Float) {
+            if (text.isEmpty()) return
+            BasicText(
+                text = text,
+                style = type.headlineSmall,
+                color = { titleColor.copy(alpha = alpha().coerceIn(0f, 1f)) },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.layout { measurable, constraints ->
+                    val p = measurable.measure(constraints.copy(minWidth = 0))
+                    layout(constraints.maxWidth, p.height) {
+                        // Anchored to labelTile, which changes together with the glide's start offset,
+                        // so the label never shows one frame at the new tile early.
+                        val info = listState.layoutInfo
+                        val item = info.visibleItemsInfo.firstOrNull { it.index == labelTile }
+                        // Aligned with the tile's left edge.
+                        val left = if (item != null) info.beforeContentPadding + item.offset else ROW_PAD.roundToPx()
+                        val x = (left + labelShift.value + offset()).roundToInt()
+                            .coerceIn(ROW_PAD.roundToPx() / 2, (constraints.maxWidth - p.width - ROW_PAD.roundToPx() / 2).coerceAtLeast(0))
+                        p.place(x, 0)
+                    }
+                },
+            )
+        }
+        // Outgoing label: fades out quickly and drifts back.
+        TitleText(
+            previousTitle,
+            alpha = { 1f - labelFadeIn.value * 1.6f },
+            offset = { -labelDir * drift * labelFadeIn.value },
+        )
+        // Incoming label: fades in from the direction of travel.
+        TitleText(
+            shownTitle,
+            alpha = { labelFadeIn.value },
+            offset = { labelDir * drift * (1f - labelFadeIn.value) },
+        )
+    }
+
+}
+
 /** A button in the dock: just the icon at rest; when selected a shape (circle -> cookie) morphs in behind it and it grows. */
 @Composable
-private fun SystemButton(action: SystemAction, selected: Boolean, pulse: State<Color>, badge: Boolean = false) {
+private fun SystemButton(action: SystemAction, selected: Boolean, pulse: State<Color>, badge: Boolean = false, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    TraceRecompose("SystemButton")
     val progress = selectionProgress(selected)
     val scale = animateFloatAsState(if (selected) 1.12f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "sysScale")
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(54.dp)
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
             .morphBackground(progress, rest = Color.Transparent, selectedFill = scheme.primaryContainer, outline = pulse),
@@ -659,6 +754,7 @@ fun ScreenFooter(
 ) {
     val scheme = MaterialTheme.colorScheme
     val bg = scheme.background
+    TraceRecompose("ScreenFooter")
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -729,5 +825,53 @@ fun KeyHint(keyLabel: String, actionLabel: String) {
             )
         }
         Text(text = actionLabel, style = type.titleSmall, color = scheme.onSurface)
+    }
+}
+
+/** The home screen as a handler sees it when it runs: the newest state and selection, clamped to what exists. */
+private class HomeNow(state: LauncherState, selection: HomeSelection) {
+    val entries = state.homeEntries
+    val actions = state.systemActions
+    val hasPlayer = state.nowPlaying != null
+    val tileCount = entries.size + 1 // + all apps
+    val tile = selection.tile.coerceIn(0, tileCount - 1)
+    val top = if (hasPlayer) selection.top.coerceIn(0, 1) else 0
+    val sys = if (actions.isEmpty()) -1 else selection.sys.coerceIn(0, actions.lastIndex)
+}
+
+/** Presses on the player counted so far, and the pending action that fires after the press gap. */
+private class PlayerPresses(val count: Int = 0, val job: kotlinx.coroutines.Job? = null)
+
+/**
+ * Whether one element is selected, read in the caller's own scope: only elements whose answer changes recompose
+ * when the selection moves.
+ */
+@Composable
+private fun rememberSelected(key: Any, selected: () -> Boolean): Boolean {
+    val latest by rememberUpdatedState(selected)
+    return remember(key) { derivedStateOf { latest() } }.value
+}
+
+/**
+ * Name of the selected dock button above the dock (empty outside it). Its own composable, so a selection change
+ * recomposes only this label.
+ */
+@Composable
+private fun DockLabel(selection: HomeSelection, actions: List<SystemAction>) {
+    val labelFade = remember { MotionScheme.standard() }.defaultEffectsSpec<Float>()
+    val selected by remember(actions) {
+        derivedStateOf { if (selection.zone == Zone.SYSTEM && actions.isNotEmpty()) actions[selection.sys.coerceIn(0, actions.lastIndex)] else null }
+    }
+    val label = selected?.let { stringResource(it.label) }.orEmpty()
+    Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = { fadeIn(labelFade) togetherWith fadeOut(labelFade) },
+            label = "sysLabel",
+        ) { text ->
+            if (text.isNotEmpty()) {
+                Text(text = text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
