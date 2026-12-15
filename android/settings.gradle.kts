@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "axon-launcher"
-include(":app")
+include(":app", ":benchmark")
