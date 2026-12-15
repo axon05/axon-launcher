@@ -4,7 +4,7 @@ Documentation of every Axon Launcher release. From 1.1.6 on, each release also h
 
 | Version | Date | Highlight | Test protocol |
 |---|---|---|---|
-| [1.1.6](v1.1.6.md) | 2026-12-15 | Progress bar on its own thread, player like earbuds | [Tests](v1.1.6-tests.md) |
+| [1.1.6](v1.1.6.md) | 2026-12-15 | Progress bar on its own thread, player like earbuds, network debugging | [Tests](v1.1.6-tests.md) |
 | [1.1.5](v1.1.5.md) | 2026-12-03 | Clear about every connection | – |
 | [1.1.4](v1.1.4.md) | 2026-12-03 | New screenshots | – |
 | [1.1.3](v1.1.3.md) | 2026-11-29 | Hide apps | – |
