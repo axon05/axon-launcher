@@ -76,8 +76,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
@@ -887,7 +885,7 @@ private fun DockLabel(selection: HomeSelection, actions: List<SystemAction>) {
 /**
  * Tells TalkBack what is selected on the home screen. The home screen moves its own selection (one focusable area
  * for the whole screen), so TalkBack wouldn't know about it; this invisible node names the selected tile, button,
- * profile or player and announces each change. Its own composable: a move recomposes only this.
+ * profile or player and announces each change while TalkBack is on. Its own composable: a move recomposes only this.
  */
 @Composable
 private fun SelectionAnnouncer(selection: HomeSelection, entries: List<CatalogEntry>, actions: List<SystemAction>, profile: String, player: NowPlaying?) {
@@ -902,5 +900,16 @@ private fun SelectionAnnouncer(selection: HomeSelection, entries: List<CatalogEn
             }
         }
     }
-    Box(Modifier.size(1.dp).semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite })
+    // A live region isn't read on the TV (the home screen keeps the accessibility focus), so the name is announced
+    // while a screen reader (a spoken-feedback service such as TalkBack) is on.
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(label) {
+        val a11y = view.context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        @Suppress("DEPRECATION")
+        val speaking = a11y?.isEnabled == true && a11y.getEnabledAccessibilityServiceList(
+            android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_SPOKEN,
+        ).isNotEmpty()
+        if (label.isNotEmpty() && speaking) view.announceForAccessibility(label)
+    }
+    Box(Modifier.size(1.dp).semantics { contentDescription = label })
 }
