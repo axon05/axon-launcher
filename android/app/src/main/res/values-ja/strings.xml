@@ -119,4 +119,7 @@
     <string name="set_weather">天気</string>
     <string name="set_weather_sub">時計の横に、インターネット接続の場所の天気</string>
     <string name="key_service_description">Axon Launcher を Google TV のホーム画面にします。ホームボタンと起動時の Google TV ホームは Axon Launcher に移動します。アシスタントボタンで検索を開いたり、割り当てたボタンでアプリを開いたりできます。その他のボタンはそのままです。Axon で検索した後、選んだアプリに検索語を入力します。そのためだけに、そのアプリ内でのみ画面を短時間読み取ります。それ以外は前面のアプリだけを確認します。何も保存・送信しません。</string>
+    <string name="media_access_title">再生中の内容を表示</string>
+    <string name="media_access_text">ほかのアプリの音楽や動画をホーム画面の上部に表示するには、Axon Launcher に通知へのアクセスが必要です。再生中の内容の確認と再生の操作にのみ使用します。</string>
+    <string name="act_next">次へ</string>
 </resources>
