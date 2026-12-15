@@ -208,6 +208,7 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
             .clip(CircleShape)
             .background(if (updating) scheme.surfaceContainerHighest else scheme.primary)
             .drawBehind { if (updating) drawRect(scheme.primary, size = size.copy(width = size.width * shown)) }
+            .tapOrHold({ if (!updating) { sounds.playSelect(); onInstall() } })
             .ignoreForeignOkPress()
             .onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
@@ -248,6 +249,7 @@ private fun LaterText(sounds: UiSounds, onLater: () -> Unit, modifier: Modifier 
     Box(
         modifier
             .width(300.dp)
+            .tapOrHold({ sounds.playBack(); onLater() })
             .ignoreForeignOkPress()
             .onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
