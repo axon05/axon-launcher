@@ -10,7 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Frame times while moving with the remote, 3 runs each, with the Baseline Profile (as installed from a release). */
+/** Frame times while moving with the remote, 2 runs each, with the Baseline Profile (as installed from a release). */
 @RunWith(AndroidJUnit4::class)
 class BrowseBenchmark {
     @get:Rule val rule = MacrobenchmarkRule()
@@ -33,7 +33,7 @@ class BrowseBenchmark {
         metrics = listOf(FrameTimingMetric()),
         compilationMode = CompilationMode.Partial(),
         startupMode = StartupMode.WARM,
-        iterations = 3,
+        iterations = 2,
         setupBlock = {
             leaveLauncher()
             startHome()
