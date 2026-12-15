@@ -129,7 +129,7 @@ fun panelExit(): ExitTransition = slideOutHorizontally(MaterialTheme.motionSchem
 
 /** Scrim behind panels; alpha is animated in the draw phase, no layer. */
 @Composable
-fun Scrim(visible: Boolean) {
+fun Scrim(visible: Boolean, onTap: () -> Unit = LocalDismiss.current) {
     val m = MaterialTheme.motionScheme
     val color = MaterialTheme.colorScheme.scrim
     val alpha = animateFloatAsState(
@@ -137,7 +137,13 @@ fun Scrim(visible: Boolean) {
         animationSpec = if (visible) m.defaultEffectsSpec() else m.fastEffectsSpec(),
         label = "scrim",
     )
-    Box(Modifier.fillMaxSize().drawBehind { if (alpha.value > 0.001f) drawRect(color, alpha = alpha.value) })
+    // While shown it also takes touches: a tap beside the panel or dialog closes it, and nothing below reacts.
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(if (visible) Modifier.tapOrHold(onTap = onTap) else Modifier)
+            .drawBehind { if (alpha.value > 0.001f) drawRect(color, alpha = alpha.value) },
+    )
 }
 
 /** Small elements grow slightly while fading in. */
