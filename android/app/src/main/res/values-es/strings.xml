@@ -119,4 +119,7 @@
     <string name="set_weather">Tiempo</string>
     <string name="set_weather_sub">Junto al reloj, para la ubicación de tu conexión a internet</string>
     <string name="key_service_description">Convierte Axon Launcher en la pantalla de inicio de Google TV: el botón Inicio y el inicio de Google TV al encender llevan a Axon Launcher. Opcionalmente, el botón del Asistente abre la búsqueda y los botones asignados abren apps. Los demás botones no cambian. Tras una búsqueda en Axon, escribe el término en la app elegida; solo para eso y solo en esa app lee brevemente la pantalla. Por lo demás, solo ve qué app está delante. No guarda ni envía nada.</string>
+    <string name="media_access_title">Mostrar lo que se reproduce</string>
+    <string name="media_access_text">Para mostrar la música y los vídeos de otras apps en la parte superior de la pantalla de inicio, Axon Launcher necesita acceso a las notificaciones. Solo lo usa para ver qué se está reproduciendo y controlar la reproducción.</string>
+    <string name="act_next">Siguiente</string>
 </resources>
