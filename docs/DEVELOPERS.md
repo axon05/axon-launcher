@@ -35,6 +35,70 @@ keyPassword=…
 Without it, release builds use the debug key. Keep the release key backed up: updates only install over a build
 signed with the same key.
 
+### CI
+
+Every push and pull request runs `.github/workflows/ci.yml` on GitHub: unit tests, Android Lint and a debug build.
+Lint errors fail the run. Test and lint reports and the debug APK are attached to each run. No signing key is on
+GitHub; release builds are made and signed locally.
+
+### Benchmarks and Baseline Profile
+
+The `benchmark` module holds the Baseline Profile generator and the Macrobenchmarks. The Baseline Profile
+(`app/src/main/baseline-prof.txt`) lists the code that runs at start and while browsing; Android compiles it ahead
+of time on install, so the home screen starts faster after an update and the first moves don't stutter.
+
+Run them on the TV with ADB as below, **not** with Gradle's `connected…` tasks: those uninstall the launcher
+afterwards, and all its settings with it. The `benchmarkRelease` and `nonMinifiedRelease` builds are signed like
+release builds, so they install over the installed launcher and keep its data.
+
+```bash
+cd android
+TV=192.168.178.50:5555
+run() {  # runs one class; the Home button service is switched on again afterwards
+  adb -s $TV shell am instrument -w -e class app.axon.launcher.benchmark.$1 \
+    app.axon.launcher.benchmark/androidx.test.runner.AndroidJUnitRunner
+  adb -s $TV shell settings put secure enabled_accessibility_services app.axon.launcher/app.axon.launcher.KeyRemapService
+  adb -s $TV shell settings put secure accessibility_enabled 1
+}
+
+# Baseline Profile: generate on the non-shrunk build (readable names), then copy it into the app.
+./gradlew :app:assembleNonMinifiedRelease :benchmark:assembleNonMinifiedRelease
+adb -s $TV install -r app/build/outputs/apk/nonMinifiedRelease/app-nonMinifiedRelease.apk
+adb -s $TV install -r -t benchmark/build/outputs/apk/nonMinifiedRelease/benchmark-nonMinifiedRelease.apk
+run BaselineProfileGenerator
+adb -s $TV pull /sdcard/Android/media/app.axon.launcher.benchmark/BaselineProfileGenerator_generate-startup-prof.txt \
+  app/src/main/baseline-prof.txt
+
+# Benchmarks: start (StartupBenchmark) and frame times while moving (BrowseBenchmark).
+./gradlew :app:assembleBenchmarkRelease :benchmark:assembleBenchmarkRelease
+adb -s $TV install -r app/build/outputs/apk/benchmarkRelease/app-benchmarkRelease.apk
+adb -s $TV install -r -t benchmark/build/outputs/apk/benchmarkRelease/benchmark-benchmarkRelease.apk
+run StartupBenchmark
+run BrowseBenchmark
+
+# Afterwards: the normal release build again.
+./gradlew assembleRelease && adb -s $TV install -r app/build/outputs/apk/release/app-release.apk
+```
+
+| Class | Measures |
+|---|---|
+| `StartupBenchmark` | Time to the first frame of the home screen in a fresh process, 10 runs, with nothing compiled and with the Baseline Profile |
+| `BrowseBenchmark` | Frame times for 20 moves in the app row and 10 moves to the dock and back, 3 runs each |
+| `BaselineProfileGenerator` | Start, the app row, the dock, all apps, search and settings, recorded into the profile |
+
+Each run takes about 40 s on the TV, which evaluates its own trace. While a benchmark runs, Android switches
+accessibility services off, so the Home button opens Google TV's home until `run` switches it on again. The
+results are printed and saved under `/sdcard/Android/media/app.axon.launcher.benchmark/`. The launcher's Home
+button service runs in its process and Android restarts it at once, so the process is never fully gone; a "fresh
+process" start means the service is up but nothing of the home screen has run yet, as after an update or a
+restart of the TV. Put the numbers into the release's test protocol.
+
+### Accessibility
+
+The home screen moves its own selection, so it names the selected app, button, profile or player in an invisible
+live region for TalkBack. Closed screens are hidden from the accessibility tree. Check names with
+`adb shell uiautomator dump`: every focusable control must have a text or a content description.
+
 ## Setting up a TV over ADB
 
 ```bash
@@ -100,13 +164,20 @@ opens the app.
 Open **Settings → About Axon Launcher** and press the **Axon Launcher** version entry five times quickly. The
 **Developer options** appear in About from then on (or unlock them with `--ez developer true`).
 
-![Developer options in the demo view: the status card with version, Android, device, services, apps, update, display, device power, progress bar, network debugging, notification access, TV frame and language](images/developer-1.webp)
+The whole menu, scrolled from top to bottom in the demo view:
+
+| | |
+|---|---|
+| ![Status card](images/developer-1.webp) | ![Test data](images/developer-2.webp) |
+| ![Overlays](images/developer-3.webp) | ![Performance, devkit and simulations](images/developer-4.webp) |
+| ![Simulations and maintenance](images/developer-5.webp) | ![Maintenance](images/developer-6.webp) |
+| ![End of the menu](images/developer-7.webp) | |
 
 Every entry, in menu order:
 
 | Group | Entry | Function |
 |---|---|---|
-| Status | Status card | Version, Android, device, Home button service, media listener, app and input count, update state, display mode (resolution, refresh rate, HDR), cores, ABI and memory, where the progress bar is drawn, network debugging, notification access, TV frame, language and region |
+| Status | Status card | Version, Android, device, Home button service, media listener, app and input count, update state, display mode (resolution, refresh rate, HDR), cores, ABI and memory, where the progress bar is drawn, network debugging, crashes (count, time and type of the last), notification access, TV frame, language and region |
 | Test data | Demo view | Every profile shows as "Axon" without a picture, the clock shows 4:20 PM, the weather is a sunny 21 °C and popular apps come first (for screenshots) |
 | | Test accounts | Alex, Sam, Maximilian-Alexander, Kim and Jo instead of the Google TV profiles |
 | | Test media | Lorem Ipsum playing in the player; play/pause and the multi-press gestures only change the screen |
@@ -131,6 +202,7 @@ Every entry, in menu order:
 | | Simulate a failed update check | Settings → Check for updates shows "GitHub can't be reached" |
 | | Search offline | The movie and show search fails as if offline |
 | | Simulate low memory | Releases cached artwork, as on low memory |
+| | Simulate a crash | The launcher crashes on purpose and restarts; the crash shows up in the crash log |
 | Maintenance | Check for updates now | Asks GitHub for a new release right away |
 | | Reconnect services | Reconnects the Home button service and the media listener |
 | | Ask for permissions again | Runs the first-start prompts again |
@@ -138,6 +210,8 @@ Every entry, in menu order:
 | | Clear search history | Clears the search history |
 | | Reset usage order | Forgets when apps were last opened |
 | | Write state to the log | Writes the visible state to `adb logcat -s AxonLauncher` |
+| | Write crash log to the log | Writes the last 10 crashes with stack traces to `adb logcat -s AxonLauncher` |
+| | Clear crash log | Deletes the stored crashes |
 | | Turn off all test values | Turns off every test value and the demo view |
 | | Hide developer options | Turns off all test values and hides the menu until it's unlocked again |
 
@@ -176,6 +250,7 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Simulate a failed update check | `simulateUpdateFailure` | `--ez simulateUpdateFailure true` |
 | Search offline | `offlineSearch` | `--ez offlineSearch true` |
 | Simulate low memory | `trimMemory` | `--ez trimMemory true` |
+| Simulate a crash | `crash` | – |
 | Check for updates now | `checkUpdate` | `--ez checkUpdate true` |
 | Reconnect services | `rebind` | `--ez rebind true` |
 | Ask for permissions again | `permissions` | `--ez resetPermissions true` |
@@ -183,6 +258,8 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Clear search history | `clearHistory` | `--ez clearHistory true` |
 | Reset usage order | `clearUsage` | `--ez clearUsage true` |
 | Write state to the log | `dumpState` | `--ez dumpState true` |
+| Write crash log to the log | `dumpCrashes` | `--ez dumpCrashes true` |
+| Clear crash log | `clearCrashes` | `--ez clearCrashes true` |
 | Turn off all test values | `resetDev` | `--ez resetDev true` |
 | Hide developer options | `disable` | turns off all test values, then `--ez developer false` |
 | Open the developer menu | `open` | `--es open developer` |
@@ -270,6 +347,8 @@ Several extras can be combined in one call.
 | `--ez clearHistory true` | Clears the search history. |
 | `--ez clearUsage true` | Forgets when apps were last opened, so the automatic row starts with popular apps again. |
 | `--ez dumpState true` | Writes the visible state (screen, apps, profile, player, network, update, services, test values) to the log. |
+| `--ez dumpCrashes true` | Writes the last 10 crashes with stack traces to the log (`Crash: …` lines). |
+| `--ez clearCrashes true` | Deletes the stored crashes. |
 | `--ez resetDev true` | Turns off every test value and the demo view. |
 
 ### Backup and restore
@@ -339,6 +418,7 @@ across restarts of the launcher (with a new PIN).
 | `GET /api/screenshot` | PNG of the launcher, progress bar included (only the launcher's window, not other apps) |
 | `GET /api/frames` | JSON: frames in the last 10 s, median, 90th percentile and longest frame time, frames over 16.7 ms |
 | `GET /api/log?lines=200` | The launcher's own log lines (1 to 2000) |
+| `GET /api/crashes` | The last 10 crashes with time, version, device, process, thread and stack trace (text) |
 
 ```bash
 TV=http://192.168.178.50:8765; PIN=552635
@@ -373,8 +453,16 @@ Useful lines:
 | `Backup: …` | Export and restore of the settings. |
 | `Network debugging on port 8765` / `… off` | The network debugging server started or stopped. |
 | `State: …` | Output of `--ez dumpState true` or **Write state to the log**. |
+| `Crash: …` | Output of `--ez dumpCrashes true` or **Write crash log to the log**. |
 
 With the diagnostic log on (`--ez trace true`): `adb logcat -s AxonTrace`.
+
+### Crash log
+
+An uncaught exception in any of the launcher's processes (home screen, Home button service, voice search) is
+written to the app's private storage before Android ends the process. The newest 10 are kept; nothing is sent
+anywhere. Read them in the status card of the developer menu (count and last error), with **Write crash log to the
+log**, `--ez dumpCrashes true`, or `GET /api/crashes` over network debugging. **Simulate a crash** tests the path.
 
 ## Releases and automatic updates
 
@@ -424,6 +512,7 @@ Requires Android TV 9 or newer · SHA-256: `…`
 
 ```
 android/app/src/main/java/app/axon/launcher/
+  AxonApp.kt               Application class: installs the crash log in every process
   HomeActivity.kt          The home screen activity: state, actions, permissions, ADB commands
   KeyRemapService.kt       Accessibility service: Home button, covering Google TV's home, remote buttons
   DeviceCatalog.kt         Apps and HDMI inputs from the system
@@ -436,9 +525,15 @@ android/app/src/main/java/app/axon/launcher/
   Weather.kt               Weather for the top bar (location from the IP address, Open-Meteo)
   Backup.kt                Settings backup as JSON (unit tested)
   DevTools.kt              Developer test values laid over the state (unit tested)
+  CrashLog.kt              Local crash log, newest 10 (unit tested)
+  DebugServer.kt           Network debugging server and control page
+  ProgressSurface.kt       The player's progress bar on its own surface and thread
   ui/                      Jetpack Compose screens (home, all apps, search, settings, about, developer menu,
                            update window, developer overlays)
 android/app/src/main/res/
   values*/strings.xml      Interface texts in 16 languages
   font/google_sans_flex.ttf  Google Sans Flex (SIL Open Font License 1.1)
+android/app/src/main/baseline-prof.txt  Baseline Profile (generated, see Benchmarks and Baseline Profile)
+android/benchmark/         Baseline Profile generator and Macrobenchmarks
+.github/workflows/ci.yml   CI: unit tests, lint, debug build
 ```
