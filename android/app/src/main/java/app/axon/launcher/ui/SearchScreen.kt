@@ -327,12 +327,13 @@ private fun SearchContent(
     }
     val appTargets = remember(targets) { targets.filter { it.id != GoogleTv.GOOGLE } }
 
-    BackHandler(enabled = details != null) {
+    fun closeDetails() {
         sounds.playBack()
         val id = details?.id
         details = null
         id?.let { posterFocus[it] }?.let { runCatching { it.requestFocus() } }
     }
+    BackHandler(enabled = details != null) { closeDetails() }
 
     // Restore focus to the card the user was on when coming back to the results.
     val resultsGroup = remember { FocusRequester() }
@@ -441,7 +442,7 @@ private fun SearchContent(
                     }
                 }
                 CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoView) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll, enabled = false)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     var index = 0
                     val titlesIndex = index++
                     run {
@@ -542,7 +543,7 @@ private fun SearchContent(
         }
 
         // Details: scrim drawn as colour (no layer); the card springs up from below.
-        Scrim(details != null)
+        Scrim(details != null, onTap = ::closeDetails)
         val motion = MaterialTheme.motionScheme
         AnimatedVisibility(
             visible = details != null,
