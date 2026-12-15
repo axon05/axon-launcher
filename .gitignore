@@ -3,6 +3,7 @@
 /android/.kotlin/
 /android/build/
 /android/app/build/
+/android/benchmark/build/
 *.apk
 *.aab
 
