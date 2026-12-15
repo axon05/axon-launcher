@@ -322,14 +322,16 @@ class ProgressSurface(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val sc = surfaceControl ?: return
         if (!sc.isValid) return
         val t = SurfaceControl.Transaction().setVisibility(sc, visible)
-        val root = if (synced && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rootSurfaceControl else null
-        if (root != null) {
-            root.applyTransactionOnDraw(t)
-            // Makes sure the window draws that frame.
-            (parent as? android.view.View)?.invalidate()
-        } else {
-            t.apply()
+        if (synced && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val root = rootSurfaceControl
+            if (root != null) {
+                root.applyTransactionOnDraw(t)
+                // Makes sure the window draws that frame.
+                (parent as? android.view.View)?.invalidate()
+                return
+            }
         }
+        t.apply()
     }
 
     companion object {
