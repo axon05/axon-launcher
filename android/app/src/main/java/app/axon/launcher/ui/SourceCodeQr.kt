@@ -88,6 +88,7 @@ fun SourceCodeQrDialog(sounds: UiSounds, onClose: () -> Unit) {
             modifier = Modifier
                 .clip(RoundedCornerShape(32.dp))
                 .background(scheme.surfaceContainerHigh)
+                .tapOrHold({ sounds.playBack(); onClose() })
                 .focusRequester(focus)
                 .onPreviewKeyEvent { e ->
                     val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
