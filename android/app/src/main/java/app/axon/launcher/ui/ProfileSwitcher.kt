@@ -185,6 +185,7 @@ fun ProfileSwitcherOverlay(
                                     active = isActive,
                                     selected = row == 0 && col == idx,
                                     pulse = pulse,
+                                    modifier = Modifier.tapOrHold({ row = 0; col = idx; activate() }),
                                 )
                             }
                         }
@@ -202,11 +203,13 @@ fun ProfileSwitcherOverlay(
                             label = stringResource(R.string.profile_switch_google),
                             icon = Icons.Rounded.SwitchAccount,
                             selected = row == 1 && col == 0,
+                            modifier = Modifier.tapOrHold({ row = 1; col = 0; activate() }),
                         )
                         SwitcherActionChip(
                             label = stringResource(R.string.profile_manage),
                             icon = Icons.Rounded.ManageAccounts,
                             selected = row == 1 && col == 1,
+                            modifier = Modifier.tapOrHold({ row = 1; col = 1; activate() }),
                         )
                     }
                 }
@@ -222,6 +225,7 @@ private fun ProfileCardItem(
     active: Boolean,
     selected: Boolean,
     pulse: State<Color>,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -234,7 +238,7 @@ private fun ProfileCardItem(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(156.dp),
+        modifier = modifier.width(156.dp),
     ) {
         Box(
             modifier = Modifier
@@ -296,6 +300,7 @@ private fun SwitcherActionChip(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -303,7 +308,7 @@ private fun SwitcherActionChip(
     Surface(
         shape = CircleShape,
         color = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,
-        modifier = Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+        modifier = modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
@@ -339,7 +344,7 @@ fun ProfileSwitchTransition(
     if (profile != null) remembered.value = profile
     val shown = remembered.value
 
-    Scrim(visible = visible)
+    Scrim(visible = visible, onTap = {})
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(
             visible = visible && shown != null,
