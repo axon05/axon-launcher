@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -73,16 +74,23 @@ fun TopBar(
     profile: ProfileUi,
     appArt: AppArt,
     network: NetworkKind,
-    avatarSelected: Boolean,
+    /** Read inside the top bar, so a selection change elsewhere doesn't recompose it. */
+    avatarSelected: () -> Boolean,
     pulse: State<Color>,
     nowPlaying: NowPlaying?,
-    playerSelected: Boolean,
+    playerSelected: () -> Boolean,
     /** Search bar takes the player's spot: hide the player immediately, no exit animation. */
     playerSuppressed: Boolean = false,
     /** Fixed time "HH:mm" instead of the clock (demo view and developer tools), or null. */
     fixedTime: String? = null,
     /** Weather next to the clock, or null to leave it out. */
     weather: app.axon.launcher.WeatherNow? = null,
+    /** Nothing covers the player: its progress bar may run on its own surface. */
+    playerBarDetached: Boolean = false,
+    /** Touch: tap on the profile, tap and hold on the player. */
+    onProfileTap: () -> Unit = {},
+    onPlayerTap: () -> Unit = {},
+    onPlayerHold: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -101,7 +109,11 @@ fun TopBar(
         }
     }
 
-    val avatarP = selectionProgress(avatarSelected)
+    // Derived: the top bar recomposes only when its own selection changes, not on every move elsewhere.
+    val avatarOn by remember { derivedStateOf(avatarSelected) }
+    val playerOn by remember { derivedStateOf(playerSelected) }
+    val avatarP = selectionProgress(avatarOn)
+    TraceRecompose("TopBar")
 
     // Widths of the bar and of both sides, so the centred player can get shorter instead of covering them.
     var barPx by remember { mutableIntStateOf(0) }
@@ -113,7 +125,7 @@ fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.onSizeChanged { leftPx = it.width }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.onSizeChanged { leftPx = it.width }.tapOrHold(onProfileTap), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // Round profile picture; when selected, a shape morph (circle -> "sunny") appears behind it.
             Box(
                 modifier = Modifier
@@ -143,7 +155,7 @@ fun TopBar(
             Text(
                 text = profile.name.ifBlank { stringResource(R.string.profile) },
                 style = type.titleMedium,
-                color = if (avatarSelected) scheme.primary else scheme.onSurface,
+                color = if (avatarOn) scheme.primary else scheme.onSurface,
             )
         }
 
@@ -200,7 +212,7 @@ fun TopBar(
             val roomPx = barPx - 2 * maxOf(leftPx, rightPx) - 2 * gapPx
             val room: androidx.compose.ui.unit.Dp = with(density) { roomPx.coerceAtLeast(0).toDp() }
             val width = if (barPx == 0) PLAYER_MAX else room.coerceIn(PLAYER_MIN, PLAYER_MAX)
-            NowPlayingCard(np, appArt, playerSelected, Modifier.width(width))
+            NowPlayingCard(np, appArt, playerOn, Modifier.width(width).tapOrHold(onPlayerTap, onPlayerHold), barOnOwnSurface = playerBarDetached)
         }
     }
     }
