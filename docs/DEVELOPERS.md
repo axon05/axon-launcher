@@ -83,7 +83,7 @@ run BrowseBenchmark
 | Class | Measures |
 |---|---|
 | `StartupBenchmark` | Time to the first frame of the home screen in a fresh process, 10 runs, with nothing compiled and with the Baseline Profile |
-| `BrowseBenchmark` | Frame times for 20 moves in the app row and 10 moves to the dock and back, 3 runs each |
+| `BrowseBenchmark` | Frame times for 20 moves in the app row and 10 moves to the dock and back, 2 runs each |
 | `BaselineProfileGenerator` | Start, the app row, the dock, all apps, search and settings, recorded into the profile |
 
 Each run takes about 40 s on the TV, which evaluates its own trace. While a benchmark runs, Android switches
@@ -95,8 +95,8 @@ restart of the TV. Put the numbers into the release's test protocol.
 
 ### Accessibility
 
-The home screen moves its own selection, so it names the selected app, button, profile or player in an invisible
-live region for TalkBack. Closed screens are hidden from the accessibility tree. Check names with
+The home screen moves its own selection and keeps the accessibility focus, so it announces the selected app,
+button, profile or player while a screen reader such as TalkBack is on. Closed screens are hidden from the accessibility tree. Check names with
 `adb shell uiautomator dump`: every focusable control must have a text or a content description.
 
 ## Setting up a TV over ADB
