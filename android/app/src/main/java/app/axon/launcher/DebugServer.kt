@@ -28,6 +28,7 @@ class DebugServer(private val host: Host, val port: Int = PORT) {
         fun screenshot(): ByteArray?
         fun frames(): String
         fun log(lines: Int): String
+        fun crashes(): String
     }
 
     /** New on every start. */
@@ -113,6 +114,7 @@ class DebugServer(private val host: Host, val port: Int = PORT) {
             "dev" -> ok(out, host.dev(req.query["entry"].orEmpty()))
             "open" -> ok(out, host.open(req.query["screen"].orEmpty()))
             "screenshot" -> host.screenshot()?.let { send(out, 200, "image/png", it) } ?: send(out, 503, "text/plain", "no screenshot".toByteArray())
+            "crashes" -> send(out, 200, "text/plain; charset=utf-8", host.crashes().toByteArray())
             "frames" -> send(out, 200, "application/json", host.frames().toByteArray())
             "log" -> send(out, 200, "text/plain; charset=utf-8", host.log((req.query["lines"]?.toIntOrNull() ?: 200).coerceIn(1, 2000)).toByteArray())
             else -> send(out, 404, "text/plain", "unknown: $name".toByteArray())
@@ -185,9 +187,10 @@ img{max-width:100%;border-radius:10px;background:#000}input{font-size:18px;paddi
 <div class="row"><div style="flex:1"><h2>Status <button onclick="status()">Refresh</button></h2><pre id="status"></pre></div>
 <div style="flex:1"><h2>Frames <button onclick="frames()">Refresh</button></h2><pre id="frames"></pre></div></div>
 <h2>Log <button onclick="log()">Refresh</button></h2><pre id="log"></pre>
+<h2>Crashes <button onclick="crashes()">Refresh</button></h2><pre id="crashes"></pre>
 </div>
 <script>
-const DEV=["demo","testProfiles","testMedia","testApps","testInputs","testTitles","lowBattery","network","clock","grid","fps","keys","rtl","fontScale","barOutline","progressBar","trace","touch","playerPressGap","simulateUpdate","simulateUpdateFailure","offlineSearch","trimMemory","checkUpdate","rebind","mediaAccess","clearHistory","dumpState","resetDev"];
+const DEV=["demo","testProfiles","testMedia","testApps","testInputs","testTitles","lowBattery","network","clock","grid","fps","keys","rtl","fontScale","barOutline","progressBar","trace","touch","playerPressGap","simulateUpdate","simulateUpdateFailure","offlineSearch","trimMemory","checkUpdate","rebind","mediaAccess","clearHistory","dumpState","clearCrashes","resetDev"];
 let pin=localStorage.getItem('axonPin')||'';
 async function api(p,o={}){const r=await fetch('/api/'+p+(p.includes('?')?'&':'?')+'pin='+pin,{method:o.method||'POST'});if(r.status==401||r.status==429){logout(r.status==429?'Too many wrong PINs, wait 30 s.':'Wrong PIN.');throw 0}return r}
 function logout(m){localStorage.removeItem('axonPin');document.getElementById('app').hidden=true;document.getElementById('login').hidden=false;document.getElementById('err').textContent=m||''}
@@ -196,9 +199,10 @@ async function key(c,h){await api('key?code='+c+(h?'&hold=1':''));setTimeout(sho
 async function status(){document.getElementById('status').textContent=JSON.stringify(await (await api('status',{method:'GET'})).json(),null,2)}
 async function frames(){document.getElementById('frames').textContent=JSON.stringify(await (await api('frames',{method:'GET'})).json(),null,2)}
 async function log(){document.getElementById('log').textContent=await (await api('log?lines=200',{method:'GET'})).text()}
+async function crashes(){document.getElementById('crashes').textContent=await (await api('crashes',{method:'GET'})).text()}
 async function shot(){const b=await (await api('screenshot',{method:'GET'})).blob();document.getElementById('shot').src=URL.createObjectURL(b)}
 function start(){document.getElementById('login').hidden=true;document.getElementById('app').hidden=false;
-document.getElementById('dev').innerHTML=DEV.map(d=>'<button onclick="api(\'dev?entry='+d+'\')">'+d+'</button>').join('');status();frames();log();shot()}
+document.getElementById('dev').innerHTML=DEV.map(d=>'<button onclick="api(\'dev?entry='+d+'\')">'+d+'</button>').join('');status();frames();log();crashes();shot()}
 document.addEventListener('keydown',e=>{if(document.getElementById('app').hidden)return;const m={ArrowUp:'DPAD_UP',ArrowDown:'DPAD_DOWN',ArrowLeft:'DPAD_LEFT',ArrowRight:'DPAD_RIGHT',Enter:'DPAD_CENTER',Escape:'BACK'}[e.key];if(m){e.preventDefault();key(m)}});
 setInterval(()=>{if(document.getElementById('live').checked)shot()},1000);
 if(pin)api('status',{method:'GET'}).then(start).catch(()=>{});
