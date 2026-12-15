@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -59,6 +60,7 @@ fun LauncherApp(
     onOpenAccessibility: () -> Unit,
     onOpenPreviousLauncher: () -> Unit,
     onAnswerHomeButton: (open: Boolean) -> Unit,
+    onAnswerMediaAccess: (open: Boolean) -> Unit,
     onMediaAction: (String) -> Unit,
     onCheckPermissions: () -> Unit,
     onInstallUpdate: () -> Unit,
@@ -76,7 +78,7 @@ fun LauncherApp(
 ) {
     // Back: ends edit mode, then closes overlays, then closes all apps; does nothing on the home screen.
     val searchBridge = remember { SearchBridge() }
-    BackHandler(enabled = true) {
+    val back: () -> Unit = {
         when {
             state.movingAppId != null -> {
                 sounds.playBack()
@@ -95,18 +97,22 @@ fun LauncherApp(
             }
         }
     }
+    BackHandler(enabled = true, onBack = back)
 
     // Developer tools: right-to-left layout and a larger text size without changing the system settings.
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalLayoutDirection provides if (state.dev.rtl) LayoutDirection.Rtl else LocalLayoutDirection.current,
         LocalDensity provides Density(density.density, density.fontScale * state.dev.fontScale),
+        // Touch: a tap beside a panel or dialog does what Back does.
+        LocalDismiss provides back,
     ) {
     LauncherTheme(mode = state.themeMode, accent = state.accent) {
         val motion = MaterialTheme.motionScheme
         val revealSpec = motion.defaultSpatialSpec<Float>()
         val tileColor = MaterialTheme.colorScheme.surfaceContainerHigh
         val homeSelection = remember { HomeSelection() }
+    TraceRecompose("LauncherApp")
         val allAppsAnchor = remember { mutableStateOf(Rect.Zero) }
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             // Container transform: all apps grows out of its tile while the home screen recedes. Both stay
@@ -145,7 +151,10 @@ fun LauncherApp(
                 onLaunchEntry = onLaunchEntry,
                 onOpenOptions = onOpenOptions,
                 active = state.screen == Screen.ALL_APPS,
-                modifier = Modifier.revealFrom(allAppsAnchor, shown, tileColor),
+                modifier = Modifier
+                    // Closed, it stays composed but invisible: touches go through to the home screen.
+                    .graphicsLayer { clip = true; shape = if (state.screen == Screen.ALL_APPS) RectangleShape else NoTouchShape }
+                    .revealFrom(allAppsAnchor, shown, tileColor),
             )
 
             // App options panel (hold OK on a tile)
@@ -255,6 +264,9 @@ fun LauncherApp(
 
             if (state.overlay == Overlay.HomeButtonPrompt) {
                 HomeButtonDialog(sounds = sounds, onOpen = { onAnswerHomeButton(true) }, onLater = { onAnswerHomeButton(false) })
+            }
+            if (state.overlay == Overlay.MediaAccessPrompt) {
+                MediaAccessDialog(sounds = sounds, onOpen = { onAnswerMediaAccess(true) }, onLater = { onAnswerMediaAccess(false) })
             }
 
             // Fullscreen update window, above everything else.
