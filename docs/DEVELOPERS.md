@@ -353,10 +353,14 @@ shown; put install hints and checksums below it:
 ## Improvements
 - One line per improvement.
 
+[Documentation](…/docs/releases/v1.2.3.md) · [Test protocol](…/docs/releases/v1.2.3-tests.md)
+
 ---
 
-**Update:** offered right on your TV.
-SHA-256: `…`
+**Update:** offered right on your TV, or via Settings → Check for updates.
+**New install:** `adb install -r axon-launcher.apk`, then follow the setup in the README.
+
+Requires Android TV 9 or newer · SHA-256: `…`
 ```
 
 `## ` lines become headings and `- ` lines bullets on the TV; bold, code and links are shown as plain text.
