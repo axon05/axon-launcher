@@ -100,7 +100,7 @@ opens the app.
 Open **Settings → About Axon Launcher** and press the **Axon Launcher** version entry five times quickly. The
 **Developer options** appear in About from then on (or unlock them with `--ez developer true`).
 
-<img alt="Developer options: the status card with version, Android, device, services, apps, update and language, then Demo view" src="images/developer-1.webp" width="50%">
+<img alt="Developer options in the demo view: the status card with version, Android, device, services, apps, update, display, device power, progress bar, network debugging, notification access, TV frame and language" src="images/developer-1.webp" width="50%">
 
 Every entry, in menu order:
 
