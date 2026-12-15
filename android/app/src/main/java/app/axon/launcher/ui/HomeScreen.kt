@@ -76,6 +76,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
@@ -465,6 +469,10 @@ fun HomeScreen(
         ) {
 
         RowLabel(selection, entries, listState)
+        // Only while the home screen itself is shown: search, all apps and dialogs name their own controls.
+        if (state.screen == Screen.HOME && state.overlay == Overlay.None) {
+            SelectionAnnouncer(selection, entries, actions, state.profile.name, state.nowPlaying)
+        }
 
         if (entries.isEmpty() && state.allEntries.isEmpty()) {
             // First start: apps are still loading, show a loading indicator.
@@ -874,4 +882,25 @@ private fun DockLabel(selection: HomeSelection, actions: List<SystemAction>) {
             }
         }
     }
+}
+
+/**
+ * Tells TalkBack what is selected on the home screen. The home screen moves its own selection (one focusable area
+ * for the whole screen), so TalkBack wouldn't know about it; this invisible node names the selected tile, button,
+ * profile or player and announces each change. Its own composable: a move recomposes only this.
+ */
+@Composable
+private fun SelectionAnnouncer(selection: HomeSelection, entries: List<CatalogEntry>, actions: List<SystemAction>, profile: String, player: NowPlaying?) {
+    val allApps = stringResource(R.string.all_apps)
+    val actionLabels = actions.map { stringResource(it.label) }
+    val label by remember(entries, actionLabels, profile, player, allApps) {
+        derivedStateOf {
+            when (selection.zone) {
+                Zone.APPS -> entries.getOrNull(selection.tile)?.name ?: allApps
+                Zone.SYSTEM -> actionLabels.getOrNull(selection.sys.coerceIn(0, (actionLabels.size - 1).coerceAtLeast(0))).orEmpty()
+                Zone.TOP -> if (selection.top == 1 && player != null) listOf(player.title, player.artist).filter { it.isNotBlank() }.joinToString(", ") else profile
+            }
+        }
+    }
+    Box(Modifier.size(1.dp).semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite })
 }
