@@ -48,6 +48,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -697,8 +699,9 @@ private fun SearchBar(
                 Icon(Icons.Rounded.Search, contentDescription = null, tint = if (focused) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                val searchHint = stringResource(R.string.search_hint)
                 if (value.text.isEmpty()) {
-                    Text(stringResource(R.string.search_hint), style = type.titleMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+                    Text(searchHint, style = type.titleMedium, color = scheme.onSurfaceVariant, maxLines = 1)
                 }
                 BasicTextField(
                     value = value,
@@ -710,6 +713,8 @@ private fun SearchBar(
                     keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                     interactionSource = interaction,
                     modifier = Modifier
+                        // TalkBack names the empty field like the hint shown in it.
+                        .semantics { contentDescription = searchHint }
                         .fillMaxWidth()
                         .focusRequester(field)
                         .onPreviewKeyEvent { e ->
