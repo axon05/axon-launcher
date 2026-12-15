@@ -471,7 +471,7 @@ private fun SearchContent(
                                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
                                     ) {
                                         itemsIndexed(p.titles, key = { _, t -> t.id }) { i, t ->
-                                            val fr = posterFocus.getOrPut(t.id) { FocusRequester() }
+                                            val fr = remember(t.id) { posterFocus.getOrPut(t.id) { FocusRequester() } }
                                             PosterCard(
                                                 title = t,
                                                 appArt = appArt,
