@@ -145,6 +145,7 @@ fun HomeTile(
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val lift = animateFloatAsState(if (moving) 1f else 0f, motion.fastSpatialSpec(), label = "tileLift")
+    TraceRecompose("HomeTile")
     val frame = animateFloatAsState(if (selected) 1f else 0f, motion.fastSpatialSpec(), label = "tileFrame")
     Box(
         modifier = modifier
@@ -222,6 +223,7 @@ fun AppTileCard(
             colors = CardDefaults.cardColors(containerColor = scheme.secondaryContainer),
             modifier = Modifier
                 .fillMaxSize()
+                .tapOrHold(onTap = null, onHold = onLongClick)
                 .focusProperties { canFocus = focusable }
                 .onPreviewKeyEvent { e ->
                     if (e.key !in OK_KEYS) return@onPreviewKeyEvent false
