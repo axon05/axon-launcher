@@ -26,8 +26,8 @@ android {
         // Override for older devices, e.g. Fire TV Stick Lite (Fire OS 7, API 28): ./gradlew -PminSdk=28 assembleRelease
         minSdk = (findProperty("minSdk") as String?)?.toInt() ?: 28
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.1.6"
+        versionCode = 40
+        versionName = "1.1.7"
         ndk {
             // Google TV Streamer (mt8696, armeabi-v7a) + 64-bit Google TV / emulator.
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
