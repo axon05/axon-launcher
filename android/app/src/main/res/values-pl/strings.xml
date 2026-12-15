@@ -119,4 +119,7 @@
     <string name="set_weather">Pogoda</string>
     <string name="set_weather_sub">Obok zegara, dla lokalizacji Twojego połączenia internetowego</string>
     <string name="key_service_description">Ustawia Axon Launcher jako ekran główny Google TV: przycisk Home i ekran główny Google TV po włączeniu prowadzą do Axon Launcher. Opcjonalnie przycisk Asystenta otwiera wyszukiwanie, a przypisane przyciski otwierają aplikacje. Pozostałe przyciski działają bez zmian. Po wyszukiwaniu w Axon wpisuje frazę w wybranej aplikacji; tylko w tym celu i tylko w tej aplikacji na chwilę odczytuje ekran. Poza tym widzi tylko, która aplikacja jest na wierzchu. Niczego nie zapisuje ani nie wysyła.</string>
+    <string name="media_access_title">Pokaż, co jest odtwarzane</string>
+    <string name="media_access_text">Aby pokazywać muzykę i filmy z innych aplikacji u góry ekranu głównego, Axon Launcher potrzebuje dostępu do powiadomień. Używa go tylko, by widzieć, co jest odtwarzane, i sterować odtwarzaniem.</string>
+    <string name="act_next">Dalej</string>
 </resources>
