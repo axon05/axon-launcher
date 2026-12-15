@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +51,24 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.axon.launcher.AppArt
+import app.axon.launcher.frameClockMs
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.SideEffect
+import app.axon.launcher.WavyBar
+import app.axon.launcher.ProgressTrack
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -61,7 +78,14 @@ import kotlinx.coroutines.withContext
  * Progress is extrapolated from the last position and speed; only the bar redraws.
  */
 @Composable
-fun NowPlayingCard(np: NowPlaying, appArt: AppArt, selected: Boolean, modifier: Modifier = Modifier) {
+fun NowPlayingCard(
+    np: NowPlaying,
+    appArt: AppArt,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    /** Nothing covers the player: its progress bar may move to its own surface. */
+    barOnOwnSurface: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val motion = MaterialTheme.motionScheme
@@ -131,31 +155,7 @@ fun NowPlayingCard(np: NowPlaying, appArt: AppArt, selected: Boolean, modifier: 
                 Text(sub, style = type.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (np.durationMs > 0) {
                     Spacer(Modifier.height(6.dp))
-                    // Ticks every frame while playing so the bar moves smoothly; stops when paused. Only the
-                    // bar's draw lambda reads [tick].
-                    val tick = produceState(SystemClock.elapsedRealtime(), np.playing, np.readAt) {
-                        while (np.playing) {
-                            withFrameMillis { }
-                            value = SystemClock.elapsedRealtime()
-                        }
-                    }
-                    LinearWavyProgressIndicator(
-                        progress = {
-                            val now = tick.value
-                            val elapsed = if (np.playing) (now - np.readAt) * np.speed else 0f
-                            ((np.positionMs + elapsed) / np.durationMs).coerceIn(0f, 1f)
-                        },
-                        // Own layer, so the moving wave only redraws the bar.
-                        modifier = Modifier.fillMaxWidth().height(10.dp).graphicsLayer { },
-                        color = scheme.primary,
-                        trackColor = scheme.secondaryContainer,
-                        amplitude = { if (np.playing) 1f else 0f },
-                        wavelength = 18.dp,
-                        // Wave moves while playing, stays still when paused.
-                        waveSpeed = if (np.playing) 14.dp else 0.dp,
-                        gapSize = 4.dp,
-                        stopSize = 0.dp,
-                    )
+                    ProgressBar(np, ownSurfaceAllowed = barOnOwnSurface && !selected)
                 }
             }
             if (np.cast) Icon(Icons.Rounded.Cast, contentDescription = stringResource(R.string.casting), tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -176,4 +176,71 @@ fun NowPlayingCard(np: NowPlaying, appArt: AppArt, selected: Boolean, modifier: 
             }
         }
     }
+}
+
+/** How long the player must sit still before its bar moves to its own surface (entrance, lift, home growing back). */
+private const val SURFACE_SETTLE_MS = 700L
+
+/**
+ * The progress bar. While playing it changes every frame, so where it may ([ownSurfaceAllowed] and an activity
+ * that offers a [ProgressHost]) it moves to its own surface and thread, and the launcher stops redrawing for it.
+ * Otherwise (the player selected, something over it, just animated) the launcher draws it here, the same way.
+ */
+@Composable
+private fun ProgressBar(np: NowPlaying, ownSurfaceAllowed: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current.density
+    val bar = remember(density) { WavyBar(density) }
+    val host = LocalProgressHost.current
+    val track = ProgressTrack(
+        np.positionMs, np.durationMs, np.readAt, np.speed, np.playing,
+        scheme.primary.toArgb(), scheme.secondaryContainer.toArgb(),
+    )
+    // The surface follows the bar's layout position, not animations: wait until the player has settled.
+    val settled by produceState(false, ownSurfaceAllowed && host != null) {
+        value = false
+        if (ownSurfaceAllowed && host != null) { delay(SURFACE_SETTLE_MS); value = true }
+    }
+    var bounds by remember { mutableStateOf<android.graphics.RectF?>(null) }
+    // The surface is on screen: only then this bar stops drawing (in the very frame the surface appears).
+    var onSurface by remember(host) { mutableStateOf(false) }
+    val useSurface = settled && bounds != null && host != null
+    val drawHere = !(useSurface && onSurface)
+    // Position and track go to the surface after every composition that changed them.
+    SideEffect {
+        if (host == null) return@SideEffect
+        bounds?.let(host::place)
+        host.update(track)
+        // Taken back in the same frame in which this bar draws again.
+        if (!useSurface && onSurface) { host.detach(); onSurface = false }
+    }
+    LaunchedEffect(useSurface, host) {
+        if (useSurface) host?.attach { onSurface = true }
+    }
+    DisposableEffect(host) { onDispose { host?.detach() } }
+    // Ticks every frame while this bar draws a playing track; stops when paused or on the surface.
+    val tick = produceState(0L, np.playing, drawHere) {
+        while (np.playing && drawHere) value = withFrameNanos { it }
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(10.dp)
+            .onGloballyPositioned { c ->
+                val r = c.boundsInWindow()
+                val next = android.graphics.RectF(r.left, r.top, r.right, r.bottom)
+                if (next != bounds) bounds = next
+            }
+            // Own layer: the moving wave only re-records the bar.
+            .graphicsLayer { }
+            .drawBehind {
+                if (!drawHere) return@drawBehind
+                // This frame's time, as the surface uses it, so the wave is in the same place on both. Right after
+                // taking the bar back the ticker hasn't run yet: then the current time, less than a frame off.
+                val frame = tick.value
+                val nowNanos = System.nanoTime()
+                val now = frameClockMs(if (nowNanos - frame < 20_000_000L) frame else nowNanos)
+                drawIntoCanvas { bar.draw(it.nativeCanvas, size.width, size.height, track, now) }
+            },
+    )
 }
