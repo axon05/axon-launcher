@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -154,6 +155,8 @@ fun LauncherApp(
                 modifier = Modifier
                     // Closed, it stays composed but invisible: touches go through to the home screen.
                     .graphicsLayer { clip = true; shape = if (state.screen == Screen.ALL_APPS) RectangleShape else NoTouchShape }
+                    // Closed, TalkBack doesn't see it either.
+                    .then(if (state.screen == Screen.ALL_APPS) Modifier else Modifier.clearAndSetSemantics { })
                     .revealFrom(allAppsAnchor, shown, tileColor),
             )
 
