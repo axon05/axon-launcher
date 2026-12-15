@@ -84,6 +84,7 @@ fun AllAppsScreen(
     active: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    TraceRecompose("AllAppsScreen")
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val pulse = rememberSelectionColor()
