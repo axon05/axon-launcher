@@ -577,6 +577,7 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevAction("Simulate a failed update check", "As if GitHub can't be reached", sounds) { onAction("simulateUpdateFailure") }
             DevSwitch("Search offline", "The movie search fails", dev.offlineSearch, sounds) { onAction("offlineSearch") }
             DevAction("Simulate low memory", "Releases cached artwork", sounds) { onAction("trimMemory") }
+            DevAction("Simulate a crash", "The launcher crashes and restarts; the crash is logged", sounds) { onAction("crash") }
             DevSection("Maintenance")
             DevAction("Check for updates now", "Asks GitHub right away", sounds) { onAction("checkUpdate") }
             DevAction("Reconnect services", "Home button service and media listener", sounds) { onAction("rebind") }
@@ -585,6 +586,8 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevAction("Clear search history", null, sounds) { onAction("clearHistory") }
             DevAction("Reset usage order", "Forgets when apps were last opened", sounds) { onAction("clearUsage") }
             DevAction("Write state to the log", "adb logcat -s AxonLauncher", sounds) { onAction("dumpState") }
+            DevAction("Write crash log to the log", "The last ${app.axon.launcher.CrashLog.MAX_CRASHES} crashes, adb logcat -s AxonLauncher", sounds) { onAction("dumpCrashes") }
+            DevAction("Clear crash log", null, sounds) { onAction("clearCrashes") }
             DevAction("Turn off all test values", null, sounds) { onAction("resetDev") }
             DevAction("Hide developer options", "Unlock again from About", sounds) { onAction("disable") }
         }
