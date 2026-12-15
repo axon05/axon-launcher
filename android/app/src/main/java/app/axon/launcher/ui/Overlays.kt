@@ -567,6 +567,7 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevSwitch("Progress bar outline", "Tints the bar's own surface", dev.barOutline, sounds) { onAction("barOutline") }
             DevSection("Performance")
             DevCycle("Progress bar", dev.progressBar.label, sounds) { onAction("progressBar") }
+            DevSwitch("Network debugging", state.netDebug ?: "Control the launcher from a browser in this network", state.netDebug != null, sounds) { onAction("netDebug") }
             DevSwitch("Diagnostic log", "Recompositions, touches, bar hand-over: adb logcat -s AxonTrace", dev.trace, sounds) { onAction("trace") }
             DevSection("Devkit")
             DevSwitch("Touch", "Tap, hold and swipe on touch screens", dev.touch, sounds) { onAction("touch") }
