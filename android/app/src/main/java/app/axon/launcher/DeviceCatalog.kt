@@ -87,6 +87,22 @@ class DeviceCatalog(private val context: Context) {
 
     fun openAccessibilitySettings(): String = start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 
+    /**
+     * Android's page for the player's notification access: the launcher's own switch where the system has one,
+     * otherwise the list of all apps. Null if this device has neither (many TVs: set it over ADB instead).
+     */
+    fun mediaAccessIntent(): Intent? {
+        val component = android.content.ComponentName(context, MediaNotificationService::class.java)
+        val detail = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
+        } else null
+        return listOfNotNull(detail, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            .firstOrNull { it.resolveActivity(pm) != null }
+    }
+
+    fun openMediaAccessSettings(): String = mediaAccessIntent()?.let { start(it) } ?: "Notification access can't be opened on this device."
+
     fun openAppInfo(appId: String): String = start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", appId, null)))
 
     fun uninstall(appId: String): String = start(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", appId, null)))
