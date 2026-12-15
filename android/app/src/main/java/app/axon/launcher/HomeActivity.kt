@@ -426,6 +426,8 @@ class HomeActivity : ComponentActivity() {
             }.toString()
         } ?: "{}"
 
+        // Same as a key from the remote: through Activity.dispatchKeyEvent (public Android API, see above).
+        @android.annotation.SuppressLint("RestrictedApi")
         override fun key(code: Int, hold: Boolean): Boolean {
             val down = android.os.SystemClock.uptimeMillis()
             fun send(action: Int, repeat: Int, flags: Int = 0) = onMain {
@@ -560,8 +562,13 @@ class HomeActivity : ComponentActivity() {
         flowRunning = true
         if (flowManual) askedThisRound += step
         when (step) {
-            Step.HOME_ROLE -> runCatching { roleRequest.launch(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME)) }
-                .onFailure { decline(Step.HOME_ROLE); flowRunning = false; continuePermissionFlow() }
+            // The home role exists from Android 10 on; Android 9 has no prompt for it.
+            Step.HOME_ROLE -> {
+                val asked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
+                    roleRequest.launch(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME))
+                }.isSuccess
+                if (!asked) { decline(Step.HOME_ROLE); flowRunning = false; continuePermissionFlow() }
+            }
             Step.BLUETOOTH -> bluetoothRequest.launch(Manifest.permission.BLUETOOTH_CONNECT)
             Step.HOME_BUTTON -> state = state.copy(overlay = Overlay.HomeButtonPrompt)
             Step.MEDIA -> state = state.copy(overlay = Overlay.MediaAccessPrompt)
@@ -1318,6 +1325,8 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** Key log for the developer overlay: every remote button that reaches the launcher. */
+    // Activity.dispatchKeyEvent is public Android API; only androidx's override of it is marked restricted.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (devOverrides.keyOverlay && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             keyLog = (keyLog + KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")).takeLast(6)
