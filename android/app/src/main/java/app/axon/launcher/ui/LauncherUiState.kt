@@ -58,6 +58,8 @@ sealed interface Overlay {
     data object ProfileSwitcher : Overlay
     /** Prompt to enable the Home button service (Android has no system dialog for accessibility). */
     data object HomeButtonPrompt : Overlay
+    /** Asks for notification access, which the player needs to see other apps' media sessions. */
+    data object MediaAccessPrompt : Overlay
     /** Offers a newer release once per version. */
     data object UpdatePrompt : Overlay
     /** Developer menu. */
