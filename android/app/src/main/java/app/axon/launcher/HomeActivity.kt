@@ -33,6 +33,8 @@ import app.axon.launcher.ui.UpdateCheck
 import app.axon.launcher.ui.ProfileUi
 import app.axon.launcher.ui.Screen
 import app.axon.launcher.ui.SystemAction
+import app.axon.launcher.ui.TvFrame
+import app.axon.launcher.ui.isTv
 import java.util.concurrent.Executors
 
 /**
@@ -49,6 +51,8 @@ class HomeActivity : ComponentActivity() {
     private lateinit var batteries: DeviceBatteries
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    /** False on a devkit (a phone): the launcher then runs in a 16:9 frame and leaves the phone's home screen alone. */
+    private val tv by lazy { isTv(this) }
     private val contentSearch by lazy { ContentSearch(this) }
     private val updater by lazy { Updater(this) }
     private val weather by lazy { Weather(this) }
@@ -74,7 +78,7 @@ class HomeActivity : ComponentActivity() {
     private var demo by mutableStateOf(false)
 
     // ---- Permissions: requested one at a time, rejections are remembered ----
-    private enum class Step { HOME_ROLE, BLUETOOTH, HOME_BUTTON }
+    private enum class Step { HOME_ROLE, BLUETOOTH, HOME_BUTTON, MEDIA }
     private val permissionPrefs by lazy { getSharedPreferences("permissions", MODE_PRIVATE) }
     private var flowRunning = false
     private var flowManual = false
@@ -179,8 +183,15 @@ class HomeActivity : ComponentActivity() {
         takeIntent(intent)
         reloadCatalogAsync()
 
+        if (!tv) hideSystemBars()
         setContent {
-            LauncherApp(
+            val dev = devOverrides
+            androidx.compose.runtime.SideEffect { applyDevSideEffects() }
+            val host = progressHost.current(dev.progressBar)
+            androidx.compose.runtime.CompositionLocalProvider(
+                app.axon.launcher.ui.LocalProgressHost provides host,
+                app.axon.launcher.ui.LocalTouch provides dev.touch,
+            ) { TvFrame(tv) { LauncherApp(
                 state = present(state),
                 appArt = appArt,
                 sounds = sounds,
@@ -259,6 +270,7 @@ class HomeActivity : ComponentActivity() {
                     showIfError(catalog.openAccessibilitySettings())
                 },
                 onAnswerHomeButton = ::answerHomeButton,
+                onAnswerMediaAccess = ::answerMediaAccess,
                 onMediaAction = ::mediaAction,
                 onToggleHomeMode = ::toggleHomeMode,
                 onAddToHome = ::addToHome,
@@ -276,8 +288,81 @@ class HomeActivity : ComponentActivity() {
                     state = state.copy(overlay = Overlay.None)
                     showIfError(catalog.openPreviousLauncher())
                 },
-            )
+            ) } }
         }
+    }
+
+    /** The player's progress bar on its own surface above the launcher (see [ProgressSurface]). */
+    private val progressSurface: ProgressSurface? get() = progressHost.surface
+    private val frameRect = android.graphics.Rect()
+    private val progressHost = ProgressHosts()
+
+    /**
+     * One [app.axon.launcher.ui.ProgressHost] per drawing mode: switching the mode in the developer menu gives the
+     * bar a new host with its own surface (a surface drawn in software can't be drawn with the GPU later).
+     */
+    private inner class ProgressHosts {
+        private var mode: DevOverrides.BarMode? = null
+        private var host: Host? = null
+        val surface: ProgressSurface? get() = host?.surface
+
+        fun current(next: DevOverrides.BarMode): app.axon.launcher.ui.ProgressHost? {
+            val want = if (!ProgressSurface.SUPPORTED) DevOverrides.BarMode.LAUNCHER else next
+            if (want != mode) {
+                // The old surface goes with the next frame; the bar is drawn in the launcher until the new one has it.
+                host?.release()
+                mode = want
+                host = if (want == DevOverrides.BarMode.LAUNCHER) null else Host(hardware = want == DevOverrides.BarMode.GPU)
+            }
+            return host
+        }
+    }
+
+    private inner class Host(private val hardware: Boolean) : app.axon.launcher.ui.ProgressHost {
+        var surface: ProgressSurface? = null
+            private set
+        private var released = false
+
+        private fun surface(): ProgressSurface? {
+            if (released) return null
+            surface?.let { return it }
+            val content = findViewById<android.widget.FrameLayout>(android.R.id.content) ?: return null
+            return ProgressSurface(this@HomeActivity).also {
+                it.hardware = hardware
+                it.outline = devOverrides.barOutline
+                surface = it
+                content.addView(it, android.widget.FrameLayout.LayoutParams(0, 0))
+            }
+        }
+
+        fun release() {
+            released = true
+            surface?.let { s -> s.detach(); s.post { (s.parent as? android.view.ViewGroup)?.removeView(s) } }
+            surface = null
+        }
+
+        override fun place(bounds: android.graphics.RectF) {
+            val s = surface() ?: return
+            val content = s.parent as android.view.View
+            val origin = IntArray(2).also { content.getLocationInWindow(it) }
+            s.frameFor(bounds, origin[0], origin[1], frameRect)
+            val lp = s.layoutParams as android.widget.FrameLayout.LayoutParams
+            if (lp.width != frameRect.width() || lp.height != frameRect.height() || lp.leftMargin != frameRect.left || lp.topMargin != frameRect.top) {
+                lp.width = frameRect.width(); lp.height = frameRect.height(); lp.leftMargin = frameRect.left; lp.topMargin = frameRect.top
+                s.layoutParams = lp
+            }
+        }
+
+        override fun update(track: ProgressTrack) { surface()?.update(track) }
+        override fun attach(onShown: () -> Unit) { surface()?.attach(onShown) }
+        override fun detach() { surface?.detach() }
+    }
+
+    /** Devkit (a phone): the TV frame fills the screen without status and navigation bars; a swipe shows them. */
+    private fun hideSystemBars() {
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -301,7 +386,8 @@ class HomeActivity : ComponentActivity() {
 
     /** Whether [step] still needs to be granted. */
     private fun missing(step: Step): Boolean = when (step) {
-        Step.HOME_ROLE -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
+        // A devkit (a phone) keeps its own home screen and Home button: only a TV asks for them.
+        Step.HOME_ROLE -> tv && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
             val rm = getSystemService(RoleManager::class.java)
             rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)
         }.getOrDefault(false)
@@ -309,9 +395,12 @@ class HomeActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         // Check the setting, not whether the service is bound: it restarts briefly after an update and that
         // shouldn't trigger the prompt.
-        Step.HOME_BUTTON -> !KeyRemapService.isEnabled(this) && !android.provider.Settings.Secure.getString(
+        Step.HOME_BUTTON -> tv && !KeyRemapService.isEnabled(this) && !android.provider.Settings.Secure.getString(
             contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
         ).orEmpty().contains("$packageName/")
+        // The player on every device: only where Android has a page to grant it (otherwise ADB, see DEVELOPERS.md).
+        Step.MEDIA -> !androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName) &&
+            catalog.mediaAccessIntent() != null
     }
 
     /** Shows the next missing permission request; each result calls this again. */
@@ -326,6 +415,7 @@ class HomeActivity : ComponentActivity() {
                 .onFailure { decline(Step.HOME_ROLE); flowRunning = false; continuePermissionFlow() }
             Step.BLUETOOTH -> bluetoothRequest.launch(Manifest.permission.BLUETOOTH_CONNECT)
             Step.HOME_BUTTON -> state = state.copy(overlay = Overlay.HomeButtonPrompt)
+            Step.MEDIA -> state = state.copy(overlay = Overlay.MediaAccessPrompt)
         }
     }
 
@@ -335,6 +425,14 @@ class HomeActivity : ComponentActivity() {
         flowRunning = false
         state = state.copy(overlay = Overlay.None)
         if (open) showIfError(catalog.openAccessibilitySettings()) else continuePermissionFlow()
+    }
+
+    /** Notification access dialog answered; [open] opens Android's page for it. */
+    private fun answerMediaAccess(open: Boolean) {
+        decline(Step.MEDIA) // asked once; Settings > Permissions asks again
+        flowRunning = false
+        state = state.copy(overlay = Overlay.None)
+        if (open) showIfError(catalog.openMediaAccessSettings()) else continuePermissionFlow()
     }
 
     /** Settings > Permissions: ask again for everything still missing, including rejected ones. */
@@ -540,6 +638,7 @@ class HomeActivity : ComponentActivity() {
 
     /** Player actions: "toggle", "next", "prev", "open" (the playing app). */
     private fun mediaAction(cmd: String) {
+        DevTrace.log("player: $cmd")
         // Test media (developer tools) only exists on screen: play/pause flips it, nothing reaches a real session.
         devOverrides.testMedia?.let { media ->
             if (cmd == "toggle") devOverrides = devOverrides.copy(testMedia = media.copy(playing = !media.playing, readAt = android.os.SystemClock.elapsedRealtime()))
@@ -934,6 +1033,16 @@ class HomeActivity : ComponentActivity() {
 
     /** Test values laid over the real state; kept in memory only, so a restart shows real data again. */
     private var devOverrides by mutableStateOf(DevOverrides())
+    private var devApplied = DevOverrides()
+
+    /** Hands the developer values that live outside the UI state to their owners. */
+    private fun applyDevSideEffects() {
+        val d = devOverrides
+        if (d == devApplied) return
+        devApplied = d
+        DevTrace.enabled = d.trace
+        progressSurface?.let { if (it.outline != d.barOutline) { it.outline = d.barOutline; it.redraw() } }
+    }
     /** Developer menu unlocked (About > version pressed five times, or adb). */
     private var developer by mutableStateOf(false)
     private var keyLog by mutableStateOf(emptyList<String>())
@@ -953,6 +1062,16 @@ class HomeActivity : ComponentActivity() {
         "Media listener" to if (MediaBridge.listenerConnected) "connected" else "not connected",
         "Apps / inputs" to "${state.allEntries.count { it.kind == CatalogEntry.KIND_APP }} / ${state.inputs.size}",
         "Update" to (state.update?.let { "${it.version} available" } ?: if (state.updateCheck == UpdateCheck.FAILED) "check failed" else "up to date"),
+        "Display" to displayInfo(),
+        "Device power" to deviceInfo(),
+        "Progress bar" to when {
+            !ProgressSurface.SUPPORTED -> "in the launcher (Android 9)"
+            devOverrides.progressBar == DevOverrides.BarMode.LAUNCHER -> "in the launcher"
+            progressSurface?.shown == true -> "${devOverrides.progressBar.label}, on screen"
+            else -> "${devOverrides.progressBar.label}, waiting (launcher draws it)"
+        },
+        "Notification access" to if (androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)) "granted" else "not granted",
+        "TV frame" to if (tv) "off (TV)" else "16:9 (no TV)",
         "Language / region" to "${resources.configuration.locales[0].toLanguageTag()} / ${android.content.res.Resources.getSystem().configuration.locales[0].country}",
     )
 
@@ -1003,6 +1122,12 @@ class HomeActivity : ComponentActivity() {
             "fontScale" -> devOverrides = d.copy(fontScale = if (d.fontScale > 1f) 1f else 1.3f)
             "offlineSearch" -> { devOverrides = d.copy(offlineSearch = !d.offlineSearch); ContentSearch.simulateOffline = devOverrides.offlineSearch }
             "testTitles" -> { devOverrides = d.copy(testTitles = !d.testTitles); ContentSearch.testTitles = devOverrides.testTitles }
+            "progressBar" -> devOverrides = d.copy(progressBar = DevOverrides.BarMode.entries[(d.progressBar.ordinal + 1) % DevOverrides.BarMode.entries.size])
+            "barOutline" -> devOverrides = d.copy(barOutline = !d.barOutline)
+            "trace" -> devOverrides = d.copy(trace = !d.trace)
+            "touch" -> devOverrides = d.copy(touch = !d.touch)
+            "playerPressGap" -> devOverrides = d.copy(playerPressGap = DevOverrides.PLAYER_PRESS_GAPS.let { it[(it.indexOf(d.playerPressGap) + 1) % it.size] })
+            "mediaAccess" -> if (catalog.mediaAccessIntent() != null) state = state.copy(overlay = Overlay.MediaAccessPrompt)
             "simulateUpdate" -> simulateUpdate()
             "simulateUpdateFailure" -> state = state.copy(update = null, updateCheck = UpdateCheck.FAILED)
             "trimMemory" -> @Suppress("DEPRECATION") onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
@@ -1097,6 +1222,14 @@ class HomeActivity : ComponentActivity() {
             devOverrides = devOverrides.copy(offlineSearch = intent.getBooleanExtra("offlineSearch", false))
             ContentSearch.simulateOffline = devOverrides.offlineSearch
         }
+        intent.getStringExtra("progressBar")?.let { v ->
+            val mode = when (v) { "gpu" -> DevOverrides.BarMode.GPU; "launcher" -> DevOverrides.BarMode.LAUNCHER; else -> DevOverrides.BarMode.OWN_THREAD }
+            devOverrides = devOverrides.copy(progressBar = mode)
+        }
+        if (intent.hasExtra("barOutline")) devOverrides = devOverrides.copy(barOutline = intent.getBooleanExtra("barOutline", false))
+        if (intent.hasExtra("trace")) devOverrides = devOverrides.copy(trace = intent.getBooleanExtra("trace", false))
+        if (intent.hasExtra("touch")) devOverrides = devOverrides.copy(touch = intent.getBooleanExtra("touch", true))
+        if (intent.hasExtra("playerPressGap")) devOverrides = devOverrides.copy(playerPressGap = intent.getIntExtra("playerPressGap", 350).toLong().coerceIn(100L, 1500L))
         intent.getStringExtra("accent")?.let { v ->
             Accent.entries.firstOrNull { it.name.equals(v, ignoreCase = true) }?.let { prefs.accent = it; state = state.copy(accent = it) }
         }
@@ -1211,7 +1344,7 @@ class HomeActivity : ComponentActivity() {
         /** Every entry of the developer menu, by the name `--es dev <entry>` uses (docs/DEVELOPERS.md). */
         val DEV_MENU = setOf(
             "demo", "testProfiles", "testMedia", "testApps", "testInputs", "testTitles", "lowBattery", "network", "clock",
-            "grid", "fps", "keys", "rtl", "fontScale",
+            "grid", "fps", "keys", "rtl", "fontScale", "barOutline", "progressBar", "trace", "touch", "playerPressGap", "mediaAccess",
             "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory",
             "checkUpdate", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
             "open",
@@ -1224,4 +1357,22 @@ class HomeActivity : ComponentActivity() {
         /** Hide a paused player after this long without playback. */
         const val MEDIA_IDLE_HIDE_MS = 10 * 60_000L
     }
+}
+
+/** Resolution, refresh rate and HDR of the current display mode, for the developer status. */
+private fun HomeActivity.displayInfo(): String {
+    val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
+    d ?: return "unknown"
+    val m = d.mode
+    val hdr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && (d.hdrCapabilities?.supportedHdrTypes?.isNotEmpty() == true)) ", HDR" else ""
+    return "${m.physicalWidth}×${m.physicalHeight} @ ${"%.0f".format(m.refreshRate)} Hz$hdr"
+}
+
+/** Cores, ABI and memory (total / available, and whether the system counts it as low), for the developer status. */
+private fun HomeActivity.deviceInfo(): String {
+    val am = getSystemService(android.app.ActivityManager::class.java)
+    val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+    val gb = { b: Long -> "%.1f".format(b / 1_073_741_824.0) }
+    val low = if (mem.lowMemory) ", low!" else if (am.isLowRamDevice) ", low-RAM device" else ""
+    return "${Runtime.getRuntime().availableProcessors()} cores, ${Build.SUPPORTED_ABIS.firstOrNull()}, RAM ${gb(mem.totalMem)} GB / ${gb(mem.availMem)} GB free$low"
 }
