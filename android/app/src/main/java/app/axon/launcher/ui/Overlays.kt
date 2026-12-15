@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.WbSunny
@@ -460,6 +461,23 @@ fun HomeButtonDialog(sounds: UiSounds, onOpen: () -> Unit, onLater: () -> Unit) 
     )
 }
 
+/** First start on any device: the player needs notification access to see what other apps are playing. */
+@Composable
+fun MediaAccessDialog(sounds: UiSounds, onOpen: () -> Unit, onLater: () -> Unit) {
+    val openFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { openFocus.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onLater,
+        icon = { Icon(androidx.compose.material.icons.Icons.Rounded.MusicNote, contentDescription = null) },
+        title = { Text(stringResource(R.string.media_access_title)) },
+        text = { Text(stringResource(R.string.media_access_text)) },
+        confirmButton = {
+            Button(onClick = { sounds.playSelect(); onOpen() }, modifier = Modifier.focusRequester(openFocus)) { Text(stringResource(R.string.open_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.later)) } },
+    )
+}
+
 /** About: version (press five times quickly for the developer menu), credits and licenses. */
 @Composable
 fun AboutPanel(
@@ -546,6 +564,13 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevSwitch("Key log", "Shows the last remote buttons", dev.keyOverlay, sounds) { onAction("keys") }
             DevSwitch("Right to left", "Mirrored layout for Arabic", dev.rtl, sounds) { onAction("rtl") }
             DevSwitch("Large text", "Text 30 % larger", dev.fontScale > 1f, sounds) { onAction("fontScale") }
+            DevSwitch("Progress bar outline", "Tints the bar's own surface", dev.barOutline, sounds) { onAction("barOutline") }
+            DevSection("Performance")
+            DevCycle("Progress bar", dev.progressBar.label, sounds) { onAction("progressBar") }
+            DevSwitch("Diagnostic log", "Recompositions, touches, bar hand-over: adb logcat -s AxonTrace", dev.trace, sounds) { onAction("trace") }
+            DevSection("Devkit")
+            DevSwitch("Touch", "Tap, hold and swipe on touch screens", dev.touch, sounds) { onAction("touch") }
+            DevCycle("Player presses", "${dev.playerPressGap} ms apart", sounds) { onAction("playerPressGap") }
             DevSection("Simulations")
             DevAction("Simulate an update", "Version 9.9.9 with a fake download", sounds) { onAction("simulateUpdate") }
             DevAction("Simulate a failed update check", "As if GitHub can't be reached", sounds) { onAction("simulateUpdateFailure") }
@@ -555,6 +580,7 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevAction("Check for updates now", "Asks GitHub right away", sounds) { onAction("checkUpdate") }
             DevAction("Reconnect services", "Home button service and media listener", sounds) { onAction("rebind") }
             DevAction("Ask for permissions again", "Runs the first-start prompts", sounds) { onAction("permissions") }
+            DevAction("Ask for media access", "The notification access prompt for the player", sounds) { onAction("mediaAccess") }
             DevAction("Clear search history", null, sounds) { onAction("clearHistory") }
             DevAction("Reset usage order", "Forgets when apps were last opened", sounds) { onAction("clearUsage") }
             DevAction("Write state to the log", "adb logcat -s AxonLauncher", sounds) { onAction("dumpState") }
