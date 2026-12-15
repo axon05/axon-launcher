@@ -67,6 +67,7 @@
     </queries>
 
     <application
+        android:name=".AxonApp"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:banner="@drawable/banner"
