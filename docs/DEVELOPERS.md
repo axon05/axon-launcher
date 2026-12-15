@@ -5,6 +5,7 @@ see the [README](../README.md).
 
 - [Building](#building)
 - [Setting up a TV over ADB](#setting-up-a-tv-over-adb)
+- [A phone as a devkit](#a-phone-as-a-devkit)
 - [Developer menu](#developer-menu)
 - [Debug and test commands](#debug-and-test-commands)
 - [Logs](#logs)
@@ -60,20 +61,56 @@ adb shell cmd locale set-app-locales app.axon.launcher --locales ja-JP   # any s
 adb shell cmd locale set-app-locales app.axon.launcher --locales ""      # back to the TV's language
 ```
 
+## A phone as a devkit
+
+Any Android phone (tested with a Pixel 6) runs the launcher for testing. On a device that isn't a TV, the launcher
+shows itself in landscape in the largest 16:9 area that fits, with black bars beside it, scaled so the area is
+960 × 540 dp like a 1080p TV. Layouts match the TV, only smaller. The phone keeps its own home screen and Home
+button: the launcher doesn't ask to become the default home app or to turn on the Home button service.
+
+```bash
+# Phone: Developer options > Wireless debugging > Pair device with pairing code
+adb pair <phone-ip>:<pairing-port> <pairing-code>
+adb connect <phone-ip>:<port>          # the port shown on the Wireless debugging screen
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Open **Axon Launcher** from the app drawer. The 16:9 frame can't be turned off on a phone. It works by touch: a tap opens a tile or button, holding a tile opens
+its options, a swipe scrolls the app row, all apps and the search results, and a tap beside a panel or dialog
+closes it like Back. To move a tile, choose Move in its options, tap where it should go, then tap the tile to
+finish. For the remote (D-pad, OK held for app options, Back), mirror the phone with
+[scrcpy](https://github.com/Genymobile/scrcpy) and use the arrow keys, Enter and Esc, or send keys over ADB:
+
+```bash
+scrcpy -s <phone-ip>:<port>
+adb shell input keyevent DPAD_RIGHT    # DPAD_UP/DOWN/LEFT/RIGHT, DPAD_CENTER, BACK
+adb shell input keyevent --longpress DPAD_CENTER
+```
+
+Google TV's own screens (profiles, TV settings, inputs) don't exist on a phone, so those buttons show a message
+instead.
+
+The player shows what plays on the phone once the launcher has notification access; on first start it asks for it.
+Presses on the player work like earbuds, by touch or OK: once play/pause, twice next, three times previous, hold
+opens the app.
+
 ## Developer menu
 
 Open **Settings → About Axon Launcher** and press the **Axon Launcher** version entry five times quickly. The
 **Developer options** appear in About from then on (or unlock them with `--ez developer true`).
 
 The menu shows the version, Android version, device, whether the Home button service and the media listener are
-connected, the app count, the update state and the language and region. Below that, switches for every tool:
+connected, the app count, the update state, the display mode (resolution, refresh rate, HDR), cores, ABI and memory,
+where the progress bar is drawn, notification access, the TV frame and the language and region. Below that, switches for every tool:
 
 | Group | Tools |
 |---|---|
 | Test data | Demo view, test accounts, test media, 20 test apps, 3 test HDMI inputs, test movies, low remote battery, network type, fixed clock |
-| Overlays | 8 dp alignment grid, frame rate, key log, right-to-left layout, 30 % larger text |
+| Overlays | 8 dp alignment grid, frame rate, key log, right-to-left layout, 30 % larger text, progress bar outline |
+| Performance | Progress bar (own thread, own thread with GPU, in the launcher), diagnostic log |
+| Devkit | Touch, player presses (250 to 700 ms apart) |
 | Simulations | Update with fake download, failed update check, offline search, low memory |
-| Maintenance | Check for updates now, reconnect services, ask for permissions again, clear search history, reset usage order, write state to the log, turn off all test values, hide the menu |
+| Maintenance | Check for updates now, reconnect services, ask for permissions again, ask for media access, clear search history, reset usage order, write state to the log, turn off all test values, hide the menu |
 
 The whole menu (demo view, test media and test movies on):
 
@@ -118,6 +155,11 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Key log | `keys` | `--ez keys true` |
 | Right to left | `rtl` | `--ez rtl true` |
 | Large text | `fontScale` | `--ef fontScale 1.3` |
+| Progress bar outline | `barOutline` | `--ez barOutline true` |
+| Progress bar | `progressBar` (next mode) | `--es progressBar own` / `gpu` / `launcher` |
+| Diagnostic log | `trace` | `--ez trace true` |
+| Touch | `touch` | `--ez touch false` |
+| Player presses | `playerPressGap` (next gap) | `--ei playerPressGap 350` |
 | Simulate an update | `simulateUpdate` | `--ez simulateUpdate true` |
 | Simulate a failed update check | `simulateUpdateFailure` | `--ez simulateUpdateFailure true` |
 | Search offline | `offlineSearch` | `--ez offlineSearch true` |
@@ -125,6 +167,7 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Check for updates now | `checkUpdate` | `--ez checkUpdate true` |
 | Reconnect services | `rebind` | `--ez rebind true` |
 | Ask for permissions again | `permissions` | `--ez resetPermissions true` |
+| Ask for media access | `mediaAccess` | – |
 | Clear search history | `clearHistory` | `--ez clearHistory true` |
 | Reset usage order | `clearUsage` | `--ez clearUsage true` |
 | Write state to the log | `dumpState` | `--ez dumpState true` |
@@ -172,6 +215,16 @@ Several extras can be combined in one call.
 | `--ez keys true` | Shows the last six remote buttons that reach the launcher. |
 | `--ez rtl true` | Mirrored right-to-left layout, to check Arabic without changing the language. |
 | `--ef fontScale 1.3` | Text size multiplier on top of the system's (0.5 to 2). |
+| `--ez barOutline true` | Tints the progress bar's own surface, margin included. |
+
+### Performance and devkit
+
+| Extras | What it does |
+|---|---|
+| `--es progressBar own` | Where the player's progress bar is drawn. `own` (default): its own surface, in software on its own thread; the launcher's window doesn't redraw while music plays. `gpu`: its own surface, drawn with the GPU on the launcher's render thread. `launcher`: in the launcher, which redraws every frame while playing. Below Android 10 always `launcher`. |
+| `--ez trace true` | Diagnostic log under `AxonTrace`: recompositions, touch gestures, progress bar hand-over. |
+| `--ez touch false` | Turns off taps, holds and swipes on touch screens. |
+| `--ei playerPressGap 350` | Longest pause between presses on the player that still counts them together (100 to 1500 ms). |
 
 ### Simulations
 
@@ -266,6 +319,8 @@ Useful lines:
 | `Backup: …` | Export and restore of the settings. |
 | `State: …` | Output of `--ez dumpState true` or **Write state to the log**. |
 
+With the diagnostic log on (`--ez trace true`): `adb logcat -s AxonTrace`.
+
 ## Releases and automatic updates
 
 The launcher asks `https://api.github.com/repos/axon05/axon-launcher/releases/latest` for the newest release
@@ -278,7 +333,10 @@ To publish a release:
 
 1. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`.
 2. Build the release APK with the release key and name it `axon-launcher.apk`.
-3. Create a GitHub release with tag `v<versionName>` and attach the APK.
+3. Write `docs/releases/v<versionName>-tests.md` (devices, planned tests with expected results) before testing,
+   then test on the TV and fill in the results.
+4. Write `docs/releases/v<versionName>.md` and add it to [docs/releases](releases/README.md).
+5. Create a GitHub release with tag `v<versionName>`, attach the APK and link both files in the notes.
 
 The launcher downloads the APK, checks that it is this app in a higher version, and hands it to Android's
 package installer, which asks the user to confirm and refuses a different signing key.
