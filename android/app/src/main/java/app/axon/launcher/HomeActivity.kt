@@ -500,6 +500,8 @@ class HomeActivity : ComponentActivity() {
             }.toString()
         }
 
+        override fun crashes(): String = CrashLog.dump(CrashLog.dir(this@HomeActivity))
+
         override fun log(lines: Int): String = try {
             val p = ProcessBuilder("logcat", "-d", "-v", "time", "-t", lines.toString(), "--pid", android.os.Process.myPid().toString())
                 .redirectErrorStream(true).start()
@@ -1228,6 +1230,7 @@ class HomeActivity : ComponentActivity() {
             else -> "${devOverrides.progressBar.label}, waiting (launcher draws it)"
         },
         "Network debugging" to (netDebugLabel ?: "off"),
+        "Crashes" to CrashLog.summary(CrashLog.dir(this)),
         "Notification access" to if (androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)) "granted" else "not granted",
         "TV frame" to if (tv) "off (TV)" else "16:9 (no TV)",
         "Language / region" to "${resources.configuration.locales[0].toLanguageTag()} / ${android.content.res.Resources.getSystem().configuration.locales[0].country}",
@@ -1287,6 +1290,9 @@ class HomeActivity : ComponentActivity() {
             "playerPressGap" -> devOverrides = d.copy(playerPressGap = DevOverrides.PLAYER_PRESS_GAPS.let { it[(it.indexOf(d.playerPressGap) + 1) % it.size] })
             "netDebug" -> if (debugServer == null) startDebugServer() else stopDebugServer()
             "mediaAccess" -> if (catalog.mediaAccessIntent() != null) state = state.copy(overlay = Overlay.MediaAccessPrompt)
+            "crash" -> mainHandler.post { throw IllegalStateException("Simulated crash from the developer menu") }
+            "clearCrashes" -> CrashLog.clear(CrashLog.dir(this))
+            "dumpCrashes" -> CrashLog.dump(CrashLog.dir(this)).lines().forEach { Log.i(Axon.TAG, "Crash: $it") }
             "simulateUpdate" -> simulateUpdate()
             "simulateUpdateFailure" -> state = state.copy(update = null, updateCheck = UpdateCheck.FAILED)
             "trimMemory" -> @Suppress("DEPRECATION") onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
@@ -1408,7 +1414,7 @@ class HomeActivity : ComponentActivity() {
             if (want != state.homeMode) toggleHomeMode()
         }
         // Plain triggers: --ez <name> true
-        for (name in listOf("simulateUpdateFailure", "checkUpdate", "rebind", "clearHistory", "clearUsage", "trimMemory", "dumpState", "resetDev")) {
+        for (name in listOf("dumpCrashes", "clearCrashes", "simulateUpdateFailure", "checkUpdate", "rebind", "clearHistory", "clearUsage", "trimMemory", "dumpState", "resetDev")) {
             if (intent.getBooleanExtra(name, false)) developerAction(name)
         }
         if (intent.getBooleanExtra("resetPermissions", false)) developerAction("permissions")
@@ -1506,7 +1512,7 @@ class HomeActivity : ComponentActivity() {
         /** Every entry of the developer menu, by the name `--es dev <entry>` uses (docs/DEVELOPERS.md). */
         val DEV_MENU = setOf(
             "demo", "testProfiles", "testMedia", "testApps", "testInputs", "testTitles", "lowBattery", "network", "clock",
-            "grid", "fps", "keys", "rtl", "fontScale", "barOutline", "progressBar", "trace", "touch", "playerPressGap", "mediaAccess", "netDebug",
+            "grid", "fps", "keys", "rtl", "fontScale", "barOutline", "progressBar", "trace", "touch", "playerPressGap", "mediaAccess", "netDebug", "crash", "clearCrashes", "dumpCrashes",
             "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory",
             "checkUpdate", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
             "open",
