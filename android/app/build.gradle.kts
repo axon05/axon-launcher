@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("androidx.baselineprofile")
 }
 
 // A release key is optional and never part of the repository. When ~/.config/axon-launcher/signing.properties
@@ -80,6 +81,9 @@ dependencies {
     implementation("androidx.slice:slice-view:1.1.0-alpha02")
     implementation("androidx.slice:slice-core:1.1.0-alpha02")
     implementation("androidx.core:core-ktx:1.19.1")
+    // Installs the Baseline Profile (app/src/release/generated/baselineProfiles) on sideloaded installs too.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    baselineProfile(project(":benchmark"))
 
     // org.json is part of Android; the JVM tests need a real copy of it.
     testImplementation("org.json:json:20250517")
