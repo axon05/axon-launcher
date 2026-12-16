@@ -36,6 +36,9 @@ class ProfileSlice(private val context: Context) {
     private val polling = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var closed = false
     private val callbacks = LinkedHashMap<Uri, SliceViewManager.SliceCallback>()
+    /* One manager for register and unregister: each instance keeps its own callbacks, and a manager made from the
+       activity would keep it alive after recreation. */
+    private val sliceManager by lazy { SliceViewManager.getInstance(context.applicationContext) }
     private val avatars = HashMap<String, String>()
     private val prefs = context.getSharedPreferences(Axon.PREFS, Context.MODE_PRIVATE)
 
@@ -49,7 +52,7 @@ class ProfileSlice(private val context: Context) {
         listener = onChange
         mainHandler.post {
             if (closed) return@post
-            val manager = SliceViewManager.getInstance(context)
+            val manager = sliceManager
             for (path in ACTIVE_PATHS + GENERAL) try {
                 val callback = SliceViewManager.SliceCallback { slice ->
                     if (slice != null && !slice.hints.contains("partial")) refreshAsync()
@@ -66,7 +69,7 @@ class ProfileSlice(private val context: Context) {
         closed = true
         listener = null
         mainHandler.removeCallbacksAndMessages(null)
-        val manager = SliceViewManager.getInstance(context)
+        val manager = sliceManager
         callbacks.forEach { (address, callback) ->
             try { manager.unregisterSliceCallback(address, callback) } catch (_: Exception) {}
         }
@@ -85,7 +88,7 @@ class ProfileSlice(private val context: Context) {
     }
 
     private fun bind(path: String): Slice? = try {
-        SliceViewManager.getInstance(context).bindSlice(uri(path))?.takeUnless { it.hints.contains("partial") }
+        sliceManager.bindSlice(uri(path))?.takeUnless { it.hints.contains("partial") }
     } catch (e: Exception) { null }
 
     @Volatile private var lastGoogleActive: String? = null
