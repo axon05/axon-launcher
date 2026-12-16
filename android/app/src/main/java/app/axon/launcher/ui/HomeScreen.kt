@@ -2,6 +2,10 @@
 
 package app.axon.launcher.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.res.stringResource
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
@@ -487,7 +491,7 @@ fun HomeScreen(
             ) {
                 itemsIndexed(entries, key = { _, e -> e.appId }) { i, e ->
                     val moving = e.appId == movingId
-                    val isSelected = rememberSelected(i) { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == i }
+                    val isSelected = { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == i }
                     HomeTile(
                         entry = e,
                         appArt = appArt,
@@ -498,7 +502,13 @@ fun HomeScreen(
                         moving = moving,
                         // Lifted and selected tiles draw above their neighbours.
                         modifier = Modifier
-                            .zIndex(when { moving -> 2f; isSelected -> 1f; else -> 0f })
+                            // Like zIndex, but the selection is read while placing, so a move recomposes nothing.
+                            .layout { measurable, constraints ->
+                                val tile = measurable.measure(constraints)
+                                layout(tile.width, tile.height) {
+                                    tile.place(0, 0, zIndex = when { moving -> 2f; isSelected() -> 1f; else -> 0f })
+                                }
+                            }
                             .animateItem(placementSpec = motion.defaultSpatialSpec())
                             .tapOrHold({ tapTile(i) }, { holdTile(i) }),
                     )
@@ -507,7 +517,7 @@ fun HomeScreen(
                     HomeTile(
                         entry = null,
                         appArt = appArt,
-                        selected = rememberSelected(entries.size) { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == entries.size },
+                        selected = { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == entries.size },
                         running = false,
                         pulse = pulse,
                         tileSize = TILE,
@@ -551,7 +561,7 @@ fun HomeScreen(
                     ) {
                         actions.forEachIndexed { i, action ->
                             SystemButton(
-                                action = action, selected = rememberSelected(i) { zone == Zone.SYSTEM && sysIdx.coerceIn(0, actions.lastIndex) == i }, pulse = pulse,
+                                action = action, selected = { zone == Zone.SYSTEM && sysIdx.coerceIn(0, actions.lastIndex) == i }, pulse = pulse,
                                 badge = action == SystemAction.SETTINGS && state.update != null,
                                 modifier = Modifier.tapOrHold({ tapSystem(i) }),
                             )
@@ -692,25 +702,31 @@ private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, list
 
 /** A button in the dock: just the icon at rest; when selected a shape (circle -> cookie) morphs in behind it and it grows. */
 @Composable
-private fun SystemButton(action: SystemAction, selected: Boolean, pulse: State<Color>, badge: Boolean = false, modifier: Modifier = Modifier) {
+private fun SystemButton(action: SystemAction, selected: () -> Boolean, pulse: State<Color>, badge: Boolean = false, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     TraceRecompose("SystemButton")
+    // The selection is read only by the animation and in the draw phase, so a move recomposes no button.
     val progress = selectionProgress(selected)
-    val scale = animateFloatAsState(if (selected) 1.12f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "sysScale")
     Box(
         modifier = modifier
             .size(54.dp)
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            // Grows to 1.12 with the same spring as the background.
+            .graphicsLayer { val s = 1f + 0.12f * progress.value; scaleX = s; scaleY = s }
             .morphBackground(progress, rest = Color.Transparent, selectedFill = scheme.primaryContainer, outline = pulse),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            // Accessories uses Google's remote icon (same as in the footer).
-            painter = if (action == SystemAction.REMOTES) painterResource(R.drawable.ic_google_tv_remote)
-            else rememberVectorPainter(systemActionIcon(action)),
-            contentDescription = stringResource(action.label),
-            tint = if (selected) scheme.onPrimaryContainer else systemActionColor(action, scheme.onSurface, dark = scheme.background.luminance() < 0.5f),
-            modifier = Modifier.size(32.dp),
+        // Accessories uses Google's remote icon (same as in the footer).
+        val painter = if (action == SystemAction.REMOTES) painterResource(R.drawable.ic_google_tv_remote)
+        else rememberVectorPainter(systemActionIcon(action))
+        val label = stringResource(action.label)
+        val selectedTint = ColorFilter.tint(scheme.onPrimaryContainer)
+        val restTint = ColorFilter.tint(systemActionColor(action, scheme.onSurface, dark = scheme.background.luminance() < 0.5f))
+        // An Icon whose tint is chosen while drawing.
+        Box(
+            Modifier
+                .size(32.dp)
+                .semantics { contentDescription = label; role = Role.Image }
+                .drawBehind { with(painter) { draw(size, colorFilter = if (selected()) selectedTint else restTint) } },
         )
         // Something waiting here (an update on the settings button): a small dot at the top right.
         if (badge) {
@@ -876,16 +892,6 @@ private class HomeNow(state: LauncherState, selection: HomeSelection) {
 
 /** Presses on the player counted so far, and the pending action that fires after the press gap. */
 private class PlayerPresses(val count: Int = 0, val job: kotlinx.coroutines.Job? = null)
-
-/**
- * Whether one element is selected, read in the caller's own scope: only elements whose answer changes recompose
- * when the selection moves.
- */
-@Composable
-private fun rememberSelected(key: Any, selected: () -> Boolean): Boolean {
-    val latest by rememberUpdatedState(selected)
-    return remember(key) { derivedStateOf { latest() } }.value
-}
 
 /**
  * Name of the selected dock button above the dock (empty outside it). Its own composable, so a selection change
