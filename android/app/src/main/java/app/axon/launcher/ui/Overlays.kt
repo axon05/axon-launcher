@@ -576,6 +576,7 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevAction("Simulate an update", "Version 9.9.9 with a fake download", sounds) { onAction("simulateUpdate") }
             DevAction("Simulate a failed update check", "As if GitHub can't be reached", sounds) { onAction("simulateUpdateFailure") }
             DevSwitch("Search offline", "The movie search fails", dev.offlineSearch, sounds) { onAction("offlineSearch") }
+            DevAction("Simulate loading", "Loading indicator for 10 s with the main thread busy", sounds) { onAction("loading") }
             DevAction("Simulate low memory", "Releases cached artwork", sounds) { onAction("trimMemory") }
             DevAction("Simulate a crash", "The launcher crashes and restarts; the crash is logged", sounds) { onAction("crash") }
             DevSection("Maintenance")
