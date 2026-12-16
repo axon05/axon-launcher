@@ -10,10 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+
+/** Whether an accessibility service other than Axon's own is on (see [rememberAccessibilityInUse]). */
+val LocalAccessibilityInUse = staticCompositionLocalOf { true }
 
 /**
  * Whether an accessibility service other than Axon's own (TalkBack, Switch Access, a test) is on.
