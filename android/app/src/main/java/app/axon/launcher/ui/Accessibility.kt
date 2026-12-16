@@ -1,8 +1,9 @@
 package app.axon.launcher.ui
 
-import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
 import android.content.Context
 import android.os.Build
+import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +57,11 @@ fun rememberAccessibilityInUse(): Boolean {
 
 private fun accessibilityInUse(context: Context, manager: AccessibilityManager?): Boolean {
     if (manager == null || !manager.isEnabled) return false
-    return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        .any { it.resolveInfo?.serviceInfo?.packageName != context.packageName }
+    // Not getEnabledAccessibilityServiceList: with package visibility it leaves out services in packages Axon can't
+    // see, TalkBack included. The setting names every enabled service.
+    val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+    return enabled.orEmpty().split(':').any {
+        val service = ComponentName.unflattenFromString(it)
+        service != null && service.packageName != context.packageName
+    }
 }
