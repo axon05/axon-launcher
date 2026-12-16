@@ -171,21 +171,30 @@ The player shows what plays on the phone once the launcher has notification acce
 Presses on the player work like earbuds, by touch or OK: once play/pause, twice next, three times previous, hold
 opens the app.
 
-### A phone as a Bluetooth remote for the TV
+## Testing tools
 
-`adb shell input keyevent` puts keys straight into the TV's input queue. A real remote's presses come over the
-TV's Bluetooth adapter and HID host instead, with their own timing, and that is where jank shows. For tests with
-real remote input, [`tools/bt-remote`](../tools/bt-remote/README.md) turns a phone into a Bluetooth remote. The
-TV classes it like the Google TV remote (`KEYBOARD | DPAD | BATTERY | EXTERNAL`), and the phone presses keys on
-adb command:
+The tools for testing on the TV are in [android-tv-devtools](https://github.com/axon05/android-tv-devtools), its
+README documents each one. Clone it next to this repo and set the TV, the phone and the package:
 
 ```bash
-adb -s <phone> shell am start-foreground-service -n app.axon.btremote/.RemoteService \
-    --es cmd keys --es keys DUDURRLL --ei gap 450    # arrows, C OK, H OK held, B back, M home, P play/pause
+git clone https://github.com/axon05/android-tv-devtools && cd android-tv-devtools
+export TV=<tv-ip>:5555 REMOTE=<phone serial> PKG=app.axon.launcher
 ```
 
-The README covers building, pairing and every command. The first connection needs a helper the TV runs as the
-adb shell (`BtTool connect`), because the TV refuses a new input device that connects by itself.
+- **A phone as a Bluetooth remote** (`bt-remote/`, `remote/`). `adb shell input keyevent` puts keys straight into
+  the TV's input queue. A real remote's presses come over the TV's Bluetooth adapter and HID host instead, with
+  their own timing, and that is where jank shows. The phone app sends real HID reports and the TV classes it like
+  the Google TV remote. `remote/pair.sh` pairs it once, `remote/keys.sh DUDURRLL 450` presses keys.
+- **Frames over remote presses**: `measure/frames.sh DUDUDUDUDU 600` (gfxinfo), `measure/trace.sh` with
+  `late_frames.py` and `slow_frames.py` (Perfetto). Compile the launcher first, as users get it:
+  `adb shell cmd package compile -m speed-profile -f app.axon.launcher`. To see which composables recompose, add
+  the tracer from `docs/compose-tracing.md` to a local build.
+- **Load**: `tv/load.sh cpu|ram|apps|stop|state`; `measure/stress.sh examples/axon-scenarios.sh` measures the home
+  screen's situations without load and under CPU, memory and both; `measure/walk.sh examples/axon-walk.sh` takes a
+  screenshot of every screen under full load.
+- **Leaks**: `measure/leak_path.py` finds who holds a destroyed `HomeActivity` in a heap dump.
+
+The test protocols name the scripts and numbers behind each result.
 
 ## Developer menu
 
@@ -566,5 +575,4 @@ android/app/src/main/res/
 android/app/src/main/baseline-prof.txt  Baseline Profile (generated, see Benchmarks and Baseline Profile)
 android/benchmark/         Baseline Profile generator and Macrobenchmarks
 .github/workflows/ci.yml   CI: unit tests, lint, debug build
-tools/bt-remote/           A phone as a Bluetooth remote for tests (see its README)
 ```
