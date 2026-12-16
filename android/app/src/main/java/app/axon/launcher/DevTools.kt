@@ -50,6 +50,8 @@ data class DevOverrides(
     val playerPressGap: Long = PLAYER_PRESS_GAP_MS,
     /** Diagnostic log (see [DevTrace]). */
     val trace: Boolean = false,
+    /** The home row's loading indicator is shown (developer menu "Simulate loading"). */
+    val loadingTest: Boolean = false,
 ) {
     val active: Boolean get() = this != DevOverrides()
 
