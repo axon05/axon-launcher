@@ -466,7 +466,7 @@ fun HomeScreen(
         // No name above the loading indicator while loading is simulated.
         if (!state.dev.loadingTest) RowLabel(selection, entries, listState)
         // Only while the home screen itself is shown: search, all apps and dialogs name their own controls.
-        if (state.screen == Screen.HOME && state.overlay == Overlay.None) {
+        if (state.screen == Screen.HOME && state.overlay == Overlay.None && LocalAccessibilityInUse.current) {
             SelectionAnnouncer(selection, entries, actions, state.profile.name, state.nowPlaying)
         }
 
@@ -618,11 +618,12 @@ private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, list
     // Label above the row: glides from the old tile to the new one, cross-fading the names.
     val tile = selection.tile.coerceIn(0, entries.size)
     val allApps = stringResource(R.string.all_apps)
-    val title = when {
-        selection.zone != Zone.APPS -> ""
-        tile < entries.size -> entries[tile].name
-        else -> allApps
-    }
+    val title = if (tile < entries.size) entries[tile].name else allApps
+    // Outside the row the label only fades out and keeps its text, so moving to the dock and back needs no text
+    // layout.
+    val inRow = selection.zone == Zone.APPS
+    val rowShown = remember { Animatable(if (inRow) 1f else 0f) }
+    LaunchedEffect(inRow) { rowShown.animateTo(if (inRow) 1f else 0f, labelFade) }
     val labelShift = remember { Animatable(0f) }
     val labelFadeIn = remember { Animatable(1f) }
     var labelTile by remember { mutableIntStateOf(tile) }
@@ -676,13 +677,13 @@ private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, list
         // Outgoing label: fades out quickly and drifts back.
         TitleText(
             previousTitle,
-            alpha = { 1f - labelFadeIn.value * 1.6f },
+            alpha = { (1f - labelFadeIn.value * 1.6f) * rowShown.value },
             offset = { -labelDir * drift * labelFadeIn.value },
         )
         // Incoming label: fades in from the direction of travel.
         TitleText(
             shownTitle,
-            alpha = { labelFadeIn.value },
+            alpha = { labelFadeIn.value * rowShown.value },
             offset = { labelDir * drift * (1f - labelFadeIn.value) },
         )
     }
