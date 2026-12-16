@@ -4,6 +4,7 @@ package app.axon.launcher.ui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,8 +19,13 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -52,6 +58,21 @@ import androidx.graphics.shapes.RoundedPolygon
 @Composable
 fun selectionProgress(selected: Boolean): State<Float> =
     animateFloatAsState(if (selected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "selection")
+
+/**
+ * Same animation, but [selected] is read only in a coroutine, never in composition: a selection change starts the
+ * animation without recomposing the caller. Read the result in the layout or draw phase.
+ */
+@Composable
+fun selectionProgress(selected: () -> Boolean): State<Float> {
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val latest = rememberUpdatedState(selected)
+    val progress = remember { Animatable(if (Snapshot.withoutReadObservation { selected() }) 1f else 0f) }
+    LaunchedEffect(progress) {
+        snapshotFlow { latest.value() }.collectLatest { progress.animateTo(if (it) 1f else 0f, spec) }
+    }
+    return progress.asState()
+}
 
 /**
  * Shape morph behind a round control: a circle at rest that turns into [selectedShape] as [progress] goes to 1,
