@@ -1,5 +1,12 @@
 package app.axon.launcher.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import app.axon.launcher.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Path
@@ -134,7 +141,8 @@ private fun RunningBadge(modifier: Modifier) {
 fun HomeTile(
     entry: CatalogEntry?,
     appArt: AppArt,
-    selected: Boolean,
+    /** Read only by the animation and in the draw phase, so a move doesn't recompose the tile. */
+    selected: () -> Boolean,
     running: Boolean,
     pulse: State<Color>,
     tileSize: Dp,
@@ -146,7 +154,7 @@ fun HomeTile(
     val motion = MaterialTheme.motionScheme
     val lift = animateFloatAsState(if (moving) 1f else 0f, motion.fastSpatialSpec(), label = "tileLift")
     TraceRecompose("HomeTile")
-    val frame = animateFloatAsState(if (selected) 1f else 0f, motion.fastSpatialSpec(), label = "tileFrame")
+    val frame = selectionProgress(selected)
     Box(
         modifier = modifier
             .size(tileSize)
@@ -171,11 +179,16 @@ fun HomeTile(
         ) {
             if (entry == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Apps,
-                        contentDescription = stringResource(R.string.all_apps),
-                        tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(tileSize * 0.4f),
+                    // An Icon whose tint is chosen while drawing.
+                    val painter = rememberVectorPainter(Icons.Rounded.Apps)
+                    val label = stringResource(R.string.all_apps)
+                    val selectedTint = ColorFilter.tint(scheme.primary)
+                    val restTint = ColorFilter.tint(scheme.onSurfaceVariant)
+                    Box(
+                        Modifier
+                            .size(tileSize * 0.4f)
+                            .semantics { contentDescription = label; role = Role.Image }
+                            .drawBehind { with(painter) { draw(size, colorFilter = if (selected()) selectedTint else restTint) } },
                     )
                 }
             } else {
