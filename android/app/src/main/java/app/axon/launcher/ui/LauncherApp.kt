@@ -115,7 +115,14 @@ fun LauncherApp(
         val homeSelection = remember { HomeSelection() }
     TraceRecompose("LauncherApp")
         val allAppsAnchor = remember { mutableStateOf(Rect.Zero) }
-        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Without TalkBack or another accessibility service, Compose needn't keep the semantics tree up to date.
+        val accessibility = rememberAccessibilityInUse()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .then(if (accessibility) Modifier else Modifier.clearAndSetSemantics { }),
+        ) {
             // Container transform: all apps grows out of its tile while the home screen recedes. Both stay
             // composed (all apps is hidden and not focusable when closed), so the animation starts without a stall.
             val shown = animateFloatAsState(
