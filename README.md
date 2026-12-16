@@ -165,7 +165,7 @@ analysis, a stress test, a walkthrough with screenshots and a heap leak finder. 
 
 ## License
 
-Axon Launcher is released under the [MIT license](LICENSE). The app and input list, the remote button service and
+Copyright (c) 2026 Felix Beckmann. Axon Launcher is released under the [MIT license](LICENSE). The app and input list, the remote button service and
 the ADB `config` format come from [CleanFrame TV](https://github.com/mdrzn/cleanframe-tv) by Nathan Clark (MIT). All
 third-party parts are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). It is not affiliated with Google or
 any console maker; all app names and logos belong to their owners.
