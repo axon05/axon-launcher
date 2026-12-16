@@ -239,7 +239,7 @@ Every entry, in menu order:
 | | Diagnostic log | Recompositions, touches, progress bar hand-over and player presses under `adb logcat -s AxonTrace` |
 | Devkit | Touch | Taps, holds and swipes on touch screens on or off |
 | | Player presses | Time between presses on the player that still count together: 250, 350, 500 or 700 ms (cycles) |
-| Simulations | Simulate an update | Update window with a made-up version 9.9.9 and a six-second fake download; nothing is installed |
+| Simulations | Simulate an update | Update window with the current release from GitHub (version and changelog) and a six-second fake download; nothing is downloaded or installed. Without GitHub it shows a made-up version 9.9.9 |
 | | Simulate a failed update check | Settings → Check for updates shows "GitHub can't be reached" |
 | | Search offline | The movie and show search fails as if offline |
 | | Simulate loading | Shows the home row's loading indicator for 10 s while the main thread is kept busy (200 of every 250 ms); the indicator draws on its own surface and must keep moving |
@@ -363,7 +363,7 @@ Several extras can be combined in one call.
 
 | Extras | What it does |
 |---|---|
-| `--ez simulateUpdate true` | Opens the update window with a made-up version 9.9.9 and a Lorem ipsum changelog. **Update** runs a six-second fake download with the progress bar; nothing is installed. **Later** ends the simulation. |
+| `--ez simulateUpdate true` | Opens the update window with the current release from GitHub, its version and changelog, even when it's the installed version. **Update** runs a six-second fake download with the progress bar; nothing is downloaded or installed. **Later** ends the simulation. If GitHub can't be reached, it shows a made-up version 9.9.9 with a Lorem ipsum changelog. |
 | `--ez simulateUpdateFailure true` | Settings → Check for updates shows "GitHub can't be reached". |
 | `--ez offlineSearch true` | The movie and show search fails as if offline (`false` to end). |
 | `--ez trimMemory true` | Runs the low-memory path: cached artwork is released and reloaded when needed. |
