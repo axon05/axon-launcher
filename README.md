@@ -115,7 +115,8 @@ Axon Launcher has no server of its own and collects nothing. It talks to these s
 each of them sees the TV's public IP address. Requests name the launcher (`AxonLauncher/<version>`).
 
 - **Search:** Search terms, with the TV's region and language, go to the catalogue of
-  [JustWatch](https://www.justwatch.com), and posters come from its image server.
+  [JustWatch](https://www.justwatch.com), and posters come from its image server. JustWatch allows
+  non-commercial use of its API; its statement and the evidence are in [docs/JUSTWATCH.md](docs/JUSTWATCH.md).
 - **Weather** (turn it off in **Settings → Weather**): to find the approximate location, the TV's IP address goes
   to [ipwho.is](https://ipwho.is) every six hours and after the network changes. That location, rounded to about
   100 m, goes to [Open-Meteo](https://open-meteo.com) for the current weather about every 30 minutes. No GPS and
