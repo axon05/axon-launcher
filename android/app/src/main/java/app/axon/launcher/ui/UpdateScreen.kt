@@ -2,6 +2,14 @@
 
 package app.axon.launcher.ui
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -104,21 +112,21 @@ fun UpdateScreen(
         val scheme = MaterialTheme.colorScheme
         val type = MaterialTheme.typography
         val installFocus = remember { FocusRequester() }
-        var windowFocused by remember { mutableStateOf(false) }
+        var installFocused by remember { mutableStateOf(false) }
         // Every time the window opens, focus starts on Update. It can open over a home screen that still holds
-        // focus, and the button isn't laid out in the first frame: ask each frame until something in the window
-        // has focus (keyed on visible, because the content stays composed while it fades out and can reopen).
+        // focus, and the button isn't laid out in the first frame; meanwhile focus may land on the changelog. So
+        // ask each frame until Update itself has focus (keyed on visible, because the content stays composed
+        // while it fades out and can reopen).
         LaunchedEffect(visible) {
             if (!visible) return@LaunchedEffect
-            windowFocused = false
             repeat(FOCUS_TRIES) {
                 withFrameNanos { }
-                if (windowFocused) return@LaunchedEffect
+                if (installFocused) return@LaunchedEffect
                 runCatching { installFocus.requestFocus() }
             }
-            if (!windowFocused) android.util.Log.w(app.axon.launcher.Axon.TAG, "Update window: Update button got no focus")
+            if (!installFocused) android.util.Log.w(app.axon.launcher.Axon.TAG, "Update window: Update button got no focus")
         }
-        Box(Modifier.fillMaxSize().background(scheme.surface).onFocusChanged { windowFocused = it.hasFocus }) {
+        Box(Modifier.fillMaxSize().background(scheme.surface)) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 40.dp),
                 horizontalArrangement = Arrangement.spacedBy(48.dp),
@@ -137,7 +145,10 @@ fun UpdateScreen(
                     // "Later" sits above the button, the same size but without a fill (up from Update); it is
                     // gone while downloading. Both keep their full height, the space above gives way instead.
                     if (!updating) LaterText(sounds, onLater, Modifier.requiredHeight(56.dp))
-                    InstallButton(updating, progress, sounds, onInstall, Modifier.focusRequester(installFocus).requiredHeight(74.dp))
+                    InstallButton(
+                        updating, progress, sounds, onInstall,
+                        Modifier.focusRequester(installFocus).onFocusChanged { installFocused = it.isFocused }.requiredHeight(74.dp),
+                    )
                 }
                 // Right: the changelog.
                 Changelog(info.notes, Modifier.weight(0.58f).fillMaxHeight())
@@ -271,7 +282,8 @@ private fun LaterText(sounds: UiSounds, onLater: () -> Unit, modifier: Modifier 
 
 /**
  * The changelog in a large rounded card. "# " lines are headings, "• " lines bullets. While focused, up and down
- * scroll it; at the ends focus moves on.
+ * scroll it; at the ends focus moves on. While not focused it drifts very slowly down and back up, so a long
+ * changelog shows itself without anyone scrolling.
  */
 @Composable
 private fun Changelog(notes: String, modifier: Modifier) {
@@ -280,6 +292,29 @@ private fun Changelog(notes: String, modifier: Modifier) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf(false) }
+    val idleSpeed = with(LocalDensity.current) { IDLE_SCROLL_SPEED.toPx() }
+    val canScroll = scroll.maxValue > 0
+    // Idle drift: stops as soon as the card has focus (the remote scrolls it then) and starts again from where it
+    // is after focus leaves. A swipe on a touch screen takes over too; the drift waits and goes on. Off when the
+    // system's animations are off.
+    LaunchedEffect(focused, canScroll) {
+        if (focused || !canScroll || !ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
+        delay(IDLE_SCROLL_WAIT_MS)
+        var down = scroll.value < scroll.maxValue
+        while (true) {
+            val target = if (down) scroll.maxValue else 0
+            val ms = (abs(target - scroll.value) / idleSpeed * 1000).toInt().coerceAtLeast(1)
+            try {
+                scroll.animateScrollTo(target, tween(ms, easing = EaseInOutSine))
+            } catch (e: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                delay(IDLE_SCROLL_WAIT_MS)
+                continue
+            }
+            down = !down
+            delay(IDLE_SCROLL_PAUSE_MS)
+        }
+    }
     Column(
         modifier
             .clip(MaterialTheme.shapes.extraLarge)
@@ -341,3 +376,8 @@ private fun boldParts(text: String, strong: Color): androidx.compose.ui.text.Ann
 
 /** Frames to keep asking for focus on the Update button (about a second at 60 Hz). */
 private const val FOCUS_TRIES = 60
+
+/** The changelog's idle drift: speed, pause at each end, and wait before it starts or after a swipe. */
+private val IDLE_SCROLL_SPEED = 14.dp
+private const val IDLE_SCROLL_PAUSE_MS = 4000L
+private const val IDLE_SCROLL_WAIT_MS = 3000L
