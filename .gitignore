@@ -4,17 +4,11 @@
 /android/build/
 /android/app/build/
 /android/benchmark/build/
-/tools/bt-remote/.gradle/
-/tools/bt-remote/.kotlin/
-/tools/bt-remote/build/
-/tools/bt-remote/app/build/
-*.dex
 *.apk
 *.aab
 
 # Machine-specific settings and keys (release keys live in ~/.config/axon-launcher/)
 /android/local.properties
-/tools/bt-remote/local.properties
 /.local/
 *.jks
 *.keystore
