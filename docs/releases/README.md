@@ -4,6 +4,7 @@ Documentation of every Axon Launcher release. From 1.1.6 on, each release also h
 
 | Version | Date | Highlight | Test protocol |
 |---|---|---|---|
+| [1.1.9](v1.1.9.md) | 2026-12-17 | Update selected first, changelog drifts by itself | [Tests](v1.1.9-tests.md) |
 | [1.1.8](v1.1.8.md) | 2026-12-16 | Smoother moves, no more old home screens in memory | [Tests](v1.1.8-tests.md) |
 | [1.1.7](v1.1.7.md) | 2026-12-15 | Faster start, crash log on the TV, TalkBack | [Tests](v1.1.7-tests.md) |
 | [1.1.6](v1.1.6.md) | 2026-12-15 | Progress bar on its own thread, player like earbuds, network debugging | [Tests](v1.1.6-tests.md) |
