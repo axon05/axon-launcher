@@ -159,6 +159,10 @@ offline search, and maintenance tools. Everything is also available over ADB.
 The [developer guide](docs/DEVELOPERS.md) documents every tool and command, along with building, signing,
 releases and the release notes format.
 
+The tools used to test it on the TV are in their own repo, [android-tv-devtools](https://github.com/axon05/android-tv-devtools):
+a phone as a real Bluetooth remote controlled over adb, CPU and memory load, frame measurements, Perfetto trace
+analysis, a stress test, a walkthrough with screenshots and a heap leak finder. They work for any Android TV app.
+
 ## License
 
 Axon Launcher is released under the [MIT license](LICENSE). The app and input list, the remote button service and
