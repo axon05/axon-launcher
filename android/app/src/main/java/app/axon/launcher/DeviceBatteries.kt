@@ -33,13 +33,17 @@ data class DeviceBattery(val kind: Kind, val name: String, val level: Int, val c
  * Bluetooth headphones and speakers (needs the Nearby devices permission). Only active between [start] and
  * [stop] while the launcher is visible; listens for changes and re-reads once a minute.
  */
-class DeviceBatteries(private val context: Context, private val onChange: (List<DeviceBattery>) -> Unit) {
+class DeviceBatteries(context: Context, onChange: (List<DeviceBattery>) -> Unit) {
+    /* Cleared in release(): Bluetooth may call back after the activity is gone, and must not keep it. */
+    @Volatile private var onChange: ((List<DeviceBattery>) -> Unit)? = onChange
     private val handler = Handler(Looper.getMainLooper())
-    private val input = context.getSystemService(InputManager::class.java)
-    private val bluetooth = context.getSystemService(BluetoothManager::class.java)?.adapter
+    /* Only the application context: Bluetooth keeps listeners and their context alive, and an activity kept that way
+       would stay in memory after it is recreated. */
+    private val app: Context = context.applicationContext
+    private val input = app.getSystemService(InputManager::class.java)
+    private val bluetooth = app.getSystemService(BluetoothManager::class.java)?.adapter
     /** Battery levels announced by the Bluetooth stack, by device address. */
     private val announced = ConcurrentHashMap<String, Int>()
-    private val audioProxies = ConcurrentHashMap<Int, BluetoothProfile>()
     private var running = false
     private var last: List<DeviceBattery> = emptyList()
 
@@ -64,10 +68,7 @@ class DeviceBatteries(private val context: Context, private val onChange: (List<
         }
     }
 
-    private val profileListener = object : BluetoothProfile.ServiceListener {
-        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { audioProxies[profile] = proxy; publish() }
-        override fun onServiceDisconnected(profile: Int) { audioProxies.remove(profile) }
-    }
+    private val profilesConnected: () -> Unit = { handler.post { publish() } }
 
     fun start() {
         if (running) return
@@ -79,10 +80,9 @@ class DeviceBatteries(private val context: Context, private val onChange: (List<
                 addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
                 addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             }
-            ContextCompat.registerReceiver(context, btReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
-            for (profile in AUDIO_PROFILES) {
-                runCatching { bluetooth?.getProfileProxy(context, profileListener, profile) }
-            }
+            ContextCompat.registerReceiver(app, btReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            AudioProfiles.listener = profilesConnected
+            AudioProfiles.request(app, bluetooth)
         }
         handler.post(tick)
     }
@@ -92,21 +92,26 @@ class DeviceBatteries(private val context: Context, private val onChange: (List<
         running = false
         handler.removeCallbacks(tick)
         input?.unregisterInputDeviceListener(inputListener)
-        runCatching { context.unregisterReceiver(btReceiver) }
-        for ((profile, proxy) in audioProxies) runCatching { bluetooth?.closeProfileProxy(profile, proxy) }
-        audioProxies.clear()
+        runCatching { app.unregisterReceiver(btReceiver) }
+        if (AudioProfiles.listener === profilesConnected) AudioProfiles.listener = null
+    }
+
+    /** The activity is gone: stop and forget its callback. */
+    fun release() {
+        stop()
+        onChange = null
     }
 
     private fun canUseBluetooth(): Boolean =
         bluetooth != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
+            ContextCompat.checkSelfPermission(app, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
 
     private fun publish() {
         if (!running) return
         val fromInput = inputBatteries()
         val fromBluetooth = peripheralBatteries().filter { bt -> fromInput.none { it.kind == bt.kind && it.name == bt.name } }
         val list = fromInput + fromBluetooth + audioBatteries()
-        if (list != last) { last = list; onChange(list) }
+        if (list != last) { last = list; onChange?.invoke(list) }
     }
 
     /** Remote and gamepads: external input devices that report a battery. */
@@ -143,7 +148,7 @@ class DeviceBatteries(private val context: Context, private val onChange: (List<
                 cls.deviceClass == BluetoothClass.Device.PERIPHERAL_NON_KEYBOARD_NON_POINTING + 0x04             // joystick
             DeviceBattery(
                 kind = if (gamepad) DeviceBattery.Kind.GAMEPAD else DeviceBattery.Kind.REMOTE,
-                name = runCatching { device.name }.getOrNull() ?: context.getString(R.string.remote),
+                name = runCatching { device.name }.getOrNull() ?: app.getString(R.string.remote),
                 level = level,
                 charging = false,
             )
@@ -154,11 +159,11 @@ class DeviceBatteries(private val context: Context, private val onChange: (List<
     @SuppressLint("MissingPermission") // checked in canUseBluetooth()
     private fun audioBatteries(): List<DeviceBattery> {
         if (!canUseBluetooth()) return emptyList()
-        val devices = audioProxies.values.flatMap { proxy -> runCatching { proxy.connectedDevices }.getOrDefault(emptyList()) }
+        val devices = AudioProfiles.proxies.values.flatMap { proxy -> runCatching { proxy.connectedDevices }.getOrDefault(emptyList()) }
         return devices.distinctBy { it.address }.mapNotNull { device ->
             val level = reportedLevel(device) ?: announced[device.address] ?: return@mapNotNull null
             // Connected via A2DP / headset / LE audio, so treat it as audio whatever class it reports.
-            DeviceBattery(DeviceBattery.Kind.HEADPHONES, runCatching { device.name }.getOrNull() ?: context.getString(R.string.headphones), level, charging = false)
+            DeviceBattery(DeviceBattery.Kind.HEADPHONES, runCatching { device.name }.getOrNull() ?: app.getString(R.string.headphones), level, charging = false)
         }
     }
 
@@ -219,7 +224,7 @@ class DeviceBatteries(private val context: Context, private val onChange: (List<
                 status: Int,
             ) = finish(g, characteristic.value?.firstOrNull()?.toInt()?.and(0xFF)?.takeIf { status == android.bluetooth.BluetoothGatt.GATT_SUCCESS })
         }
-        gatt = runCatching { device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE) }.getOrNull()
+        gatt = runCatching { device.connectGatt(app, false, callback, BluetoothDevice.TRANSPORT_LE) }.getOrNull()
         if (gatt == null) { finish(null, null); return }
         handler.postDelayed({ finish(gatt, null) }, 15_000L) // never keep the extra connection open
     }
@@ -230,8 +235,29 @@ class DeviceBatteries(private val context: Context, private val onChange: (List<
         const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
         private val BATTERY_SERVICE: java.util.UUID = java.util.UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
         private val BATTERY_LEVEL: java.util.UUID = java.util.UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
-        private val AUDIO_PROFILES = listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, 22 /* LE_AUDIO */)
         /** Built-in virtual input devices of the Streamer that report a fake battery. */
         private val IGNORED_INPUTS = listOf("virtual", "hdmi", "woble", "gpio", "uinput")
     }
+}
+
+/**
+ * Proxies for the Bluetooth audio profiles, requested once per process. A proxy that never connects (LE audio on a
+ * TV without it) can't be closed, so asking again on every start would pile up registrations.
+ */
+private object AudioProfiles {
+    val proxies = ConcurrentHashMap<Int, BluetoothProfile>()
+    @Volatile var listener: (() -> Unit)? = null
+    private val requested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private val serviceListener = object : BluetoothProfile.ServiceListener {
+        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { proxies[profile] = proxy; listener?.invoke() }
+        override fun onServiceDisconnected(profile: Int) { proxies.remove(profile) }
+    }
+
+    fun request(app: Context, bluetooth: android.bluetooth.BluetoothAdapter?) {
+        if (bluetooth == null || !requested.compareAndSet(false, true)) return
+        for (profile in AUDIO_PROFILES) runCatching { bluetooth.getProfileProxy(app, serviceListener, profile) }
+    }
+
+    private val AUDIO_PROFILES = listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, 22 /* LE_AUDIO */)
 }
