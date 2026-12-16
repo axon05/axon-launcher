@@ -99,6 +99,18 @@ The home screen moves its own selection and keeps the accessibility focus, so it
 button, profile or player while a screen reader such as TalkBack is on. Closed screens are hidden from the accessibility tree. Check names with
 `adb shell uiautomator dump`: every focusable control must have a text or a content description.
 
+The launcher builds the accessibility tree only while an accessibility service other than its own Home button
+service is on, such as TalkBack: keeping it up to date cost about a quarter of the main thread while moving the
+selection. Without one, `uiautomator dump` shows a few empty nodes, so turn on TalkBack to check names:
+
+```bash
+OLD=$(adb shell settings get secure enabled_accessibility_services)
+adb shell settings put secure enabled_accessibility_services \
+    "$OLD:com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
+adb shell uiautomator dump && adb shell cat /sdcard/window_dump.xml
+adb shell settings put secure enabled_accessibility_services "$OLD"
+```
+
 ## Setting up a TV over ADB
 
 ```bash
@@ -158,6 +170,22 @@ instead.
 The player shows what plays on the phone once the launcher has notification access; on first start it asks for it.
 Presses on the player work like earbuds, by touch or OK: once play/pause, twice next, three times previous, hold
 opens the app.
+
+### A phone as a Bluetooth remote for the TV
+
+`adb shell input keyevent` puts keys straight into the TV's input queue. A real remote's presses come over the
+TV's Bluetooth adapter and HID host instead, with their own timing, and that is where jank shows. For tests with
+real remote input, [`tools/bt-remote`](../tools/bt-remote/README.md) turns a phone into a Bluetooth remote. The
+TV classes it like the Google TV remote (`KEYBOARD | DPAD | BATTERY | EXTERNAL`), and the phone presses keys on
+adb command:
+
+```bash
+adb -s <phone> shell am start-foreground-service -n app.axon.btremote/.RemoteService \
+    --es cmd keys --es keys DUDURRLL --ei gap 450    # arrows, C OK, H OK held, B back, M home, P play/pause
+```
+
+The README covers building, pairing and every command. The first connection needs a helper the TV runs as the
+adb shell (`BtTool connect`), because the TV refuses a new input device that connects by itself.
 
 ## Developer menu
 
@@ -538,4 +566,5 @@ android/app/src/main/res/
 android/app/src/main/baseline-prof.txt  Baseline Profile (generated, see Benchmarks and Baseline Profile)
 android/benchmark/         Baseline Profile generator and Macrobenchmarks
 .github/workflows/ci.yml   CI: unit tests, lint, debug build
+tools/bt-remote/           A phone as a Bluetooth remote for tests (see its README)
 ```
