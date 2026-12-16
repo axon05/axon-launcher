@@ -71,6 +71,8 @@ fun Modifier.morphBackground(
         val matrix = Matrix()
         onDrawBehind {
             val p = progress.value
+            // At rest with a transparent fill there's nothing to draw: skip the morph.
+            if (p <= 0.001f && rest.alpha == 0f) return@onDrawBehind
             path.reset()
             morph.toPath(p.coerceIn(0f, 1f), path)
             matrix.reset()
