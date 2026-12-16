@@ -201,6 +201,7 @@ Every entry, in menu order:
 | Simulations | Simulate an update | Update window with a made-up version 9.9.9 and a six-second fake download; nothing is installed |
 | | Simulate a failed update check | Settings → Check for updates shows "GitHub can't be reached" |
 | | Search offline | The movie and show search fails as if offline |
+| | Simulate loading | Shows the home row's loading indicator for 10 s while the main thread is kept busy (200 of every 250 ms); the indicator draws on its own surface and must keep moving |
 | | Simulate low memory | Releases cached artwork, as on low memory |
 | | Simulate a crash | The launcher crashes on purpose and restarts; the crash shows up in the crash log |
 | Maintenance | Check for updates now | Asks GitHub for a new release right away |
@@ -249,6 +250,7 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Simulate an update | `simulateUpdate` | `--ez simulateUpdate true` |
 | Simulate a failed update check | `simulateUpdateFailure` | `--ez simulateUpdateFailure true` |
 | Search offline | `offlineSearch` | `--ez offlineSearch true` |
+| Simulate loading | `loading` | – |
 | Simulate low memory | `trimMemory` | `--ez trimMemory true` |
 | Simulate a crash | `crash` | – |
 | Check for updates now | `checkUpdate` | `--ez checkUpdate true` |
