@@ -992,6 +992,27 @@ class HomeActivity : ComponentActivity() {
     private var simulatedUpdate = false
     private var updateBeforeSimulation: UpdateInfo? = null
 
+    /**
+     * Developer menu: the home row's loading indicator for 10 s, while the main thread is kept busy for 200 of
+     * every 250 ms. The indicator draws on its own surface and thread, so it has to keep moving anyway.
+     */
+    private fun simulateLoading() {
+        if (devOverrides.loadingTest) return
+        state = state.copy(overlay = Overlay.None, screen = Screen.HOME)
+        devOverrides = devOverrides.copy(loadingTest = true)
+        val until = android.os.SystemClock.uptimeMillis() + 10_000L
+        val busy = object : Runnable {
+            override fun run() {
+                if (android.os.SystemClock.uptimeMillis() >= until) { devOverrides = devOverrides.copy(loadingTest = false); return }
+                val end = android.os.SystemClock.uptimeMillis() + 200L
+                @Suppress("ControlFlowWithEmptyBody") while (android.os.SystemClock.uptimeMillis() < end) { }
+                mainHandler.postDelayed(this, 50L)
+            }
+        }
+        // Let the indicator appear first.
+        mainHandler.postDelayed(busy, 500L)
+    }
+
     private fun simulateUpdate() {
         if (!simulatedUpdate) updateBeforeSimulation = state.update
         simulatedUpdate = true
@@ -1297,6 +1318,7 @@ class HomeActivity : ComponentActivity() {
             "clearCrashes" -> CrashLog.clear(CrashLog.dir(this))
             "dumpCrashes" -> CrashLog.dump(CrashLog.dir(this)).lines().forEach { Log.i(Axon.TAG, "Crash: $it") }
             "simulateUpdate" -> simulateUpdate()
+            "loading" -> simulateLoading()
             "simulateUpdateFailure" -> state = state.copy(update = null, updateCheck = UpdateCheck.FAILED)
             "trimMemory" -> @Suppress("DEPRECATION") onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
             "checkUpdate" -> checkUpdateNow()
@@ -1516,7 +1538,7 @@ class HomeActivity : ComponentActivity() {
         val DEV_MENU = setOf(
             "demo", "testProfiles", "testMedia", "testApps", "testInputs", "testTitles", "lowBattery", "network", "clock",
             "grid", "fps", "keys", "rtl", "fontScale", "barOutline", "progressBar", "trace", "touch", "playerPressGap", "mediaAccess", "netDebug", "crash", "clearCrashes", "dumpCrashes",
-            "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory",
+            "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory", "loading",
             "checkUpdate", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
             "open",
         )
