@@ -100,9 +100,12 @@ fun LauncherApp(
     }
     BackHandler(enabled = true, onBack = back)
 
-    // Developer tools: right-to-left layout and a larger text size without changing the system settings.
     val density = LocalDensity.current
+    // Without TalkBack or another accessibility service, Compose needn't keep the semantics tree up to date.
+    val accessibility = rememberAccessibilityInUse()
+    // Developer tools: right-to-left layout and a larger text size without changing the system settings.
     CompositionLocalProvider(
+        LocalAccessibilityInUse provides accessibility,
         LocalLayoutDirection provides if (state.dev.rtl) LayoutDirection.Rtl else LocalLayoutDirection.current,
         LocalDensity provides Density(density.density, density.fontScale * state.dev.fontScale),
         // Touch: a tap beside a panel or dialog does what Back does.
@@ -115,8 +118,6 @@ fun LauncherApp(
         val homeSelection = remember { HomeSelection() }
     TraceRecompose("LauncherApp")
         val allAppsAnchor = remember { mutableStateOf(Rect.Zero) }
-        // Without TalkBack or another accessibility service, Compose needn't keep the semantics tree up to date.
-        val accessibility = rememberAccessibilityInUse()
         Box(
             modifier = Modifier
                 .fillMaxSize()
