@@ -1013,10 +1013,19 @@ class HomeActivity : ComponentActivity() {
         mainHandler.postDelayed(busy, 500L)
     }
 
+    /**
+     * The update window with the current release from GitHub (version and changelog), or a made-up 9.9.9 when
+     * GitHub can't be reached. Nothing is downloaded: Update only runs [simulateDownload].
+     */
     private fun simulateUpdate() {
         if (!simulatedUpdate) updateBeforeSimulation = state.update
         simulatedUpdate = true
-        state = state.copy(update = UpdateInfo("9.9.9", "", SIMULATED_NOTES), updating = false, updateProgress = 0f, overlay = Overlay.UpdatePrompt)
+        ioExecutor.execute {
+            val shown = updater.latestForSimulation() ?: UpdateInfo("9.9.9", "", SIMULATED_NOTES)
+            mainHandler.post {
+                if (simulatedUpdate) state = state.copy(update = shown, updating = false, updateProgress = 0f, overlay = Overlay.UpdatePrompt)
+            }
+        }
     }
 
     private fun endSimulation() {
@@ -1491,7 +1500,7 @@ class HomeActivity : ComponentActivity() {
             intent.getStringExtra("searchIn")?.let { pkg ->
                 showIfError(googleTv.search(pkg, intent.getStringExtra("query").orEmpty()))
             }
-            // `--ez simulateUpdate true`: shows the update window with a made-up version (see simulateUpdate()).
+            // `--ez simulateUpdate true`: shows the update window with the current release, nothing downloaded (see simulateUpdate()).
             if (intent.getBooleanExtra("simulateUpdate", false)) simulateUpdate()
             if (intent.hasExtra("demo")) applyDemo(intent.getBooleanExtra("demo", false))
             developerExtras(intent)
