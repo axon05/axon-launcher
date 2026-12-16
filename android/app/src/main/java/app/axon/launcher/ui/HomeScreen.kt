@@ -4,13 +4,9 @@ package app.axon.launcher.ui
 
 import androidx.compose.ui.res.stringResource
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -60,7 +56,6 @@ import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Shop
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
@@ -110,6 +105,8 @@ import app.axon.launcher.DeviceBattery
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.SportsEsports
 import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
 
 internal enum class Zone { TOP, APPS, SYSTEM }
@@ -466,16 +463,18 @@ fun HomeScreen(
                 .drawWithContent { if (!searching) drawContent() },
         ) {
 
-        RowLabel(selection, entries, listState)
+        // No name above the loading indicator while loading is simulated.
+        if (!state.dev.loadingTest) RowLabel(selection, entries, listState)
         // Only while the home screen itself is shown: search, all apps and dialogs name their own controls.
         if (state.screen == Screen.HOME && state.overlay == Overlay.None) {
             SelectionAnnouncer(selection, entries, actions, state.profile.name, state.nowPlaying)
         }
 
-        if (entries.isEmpty() && state.allEntries.isEmpty()) {
+        if ((entries.isEmpty() && state.allEntries.isEmpty()) || state.dev.loadingTest) {
             // First start: apps are still loading, show a loading indicator.
             Box(Modifier.fillMaxWidth().height(TILE + 40.dp), contentAlignment = Alignment.Center) {
-                LoadingIndicator(color = scheme.primary, modifier = Modifier.size(64.dp))
+                // On its own surface, so it keeps moving while the apps load. A panel or dialog above it: drawn in place.
+                SurfaceLoadingIndicator(size = 64.dp, covered = state.overlay != Overlay.None)
             }
         } else {
             LazyRow(
@@ -570,19 +569,34 @@ fun HomeScreen(
         val activeMedia = state.nowPlaying
         // While searching, the search draws the same footer above its results.
         if (!searching) ScreenFooter(state.batteries, Modifier.align(Alignment.BottomCenter)) {
-            val n = now()
-            val onApp = zone == Zone.APPS && n.tile < n.entries.size
-            val onPlayer = zone == Zone.TOP && n.top == 1 && activeMedia != null
-            if (movingId != null) {
-                KeyHint(keyLabel = "◀ ▶", actionLabel = stringResource(R.string.act_move))
-                KeyHint(keyLabel = "OK", actionLabel = stringResource(R.string.act_done))
-            } else if (onPlayer && activeMedia != null) {
-                KeyHint(keyLabel = stringResource(R.string.key_hold_ok), actionLabel = stringResource(R.string.act_open))
-                KeyHint(keyLabel = "2× OK", actionLabel = stringResource(R.string.act_next))
-                KeyHint(keyLabel = "OK", actionLabel = if (activeMedia.playing) stringResource(R.string.act_pause) else stringResource(R.string.act_play))
-            } else {
-                if (onApp) KeyHint(keyLabel = stringResource(R.string.key_hold_ok), actionLabel = stringResource(R.string.act_options))
-                KeyHint(keyLabel = "OK", actionLabel = if (onApp) stringResource(R.string.act_launch) else stringResource(R.string.act_open))
+            // Every set of hints stays laid out; a move only changes which set is drawn, so it needs no
+            // recomposition and no text layout (read in the draw phase).
+            val hints: () -> Hints = {
+                val n = now()
+                when {
+                    movingId != null -> Hints.MOVE
+                    zone == Zone.TOP && n.top == 1 && activeMedia != null -> Hints.PLAYER
+                    zone == Zone.APPS && n.tile < n.entries.size -> Hints.APP
+                    else -> Hints.OPEN
+                }
+            }
+            Box(contentAlignment = Alignment.CenterEnd) {
+                HintSet({ hints() == Hints.APP }) {
+                    KeyHint(keyLabel = stringResource(R.string.key_hold_ok), actionLabel = stringResource(R.string.act_options))
+                    KeyHint(keyLabel = "OK", actionLabel = stringResource(R.string.act_launch))
+                }
+                HintSet({ hints() == Hints.OPEN }) {
+                    KeyHint(keyLabel = "OK", actionLabel = stringResource(R.string.act_open))
+                }
+                if (activeMedia != null) HintSet({ hints() == Hints.PLAYER }) {
+                    KeyHint(keyLabel = stringResource(R.string.key_hold_ok), actionLabel = stringResource(R.string.act_open))
+                    KeyHint(keyLabel = "2× OK", actionLabel = stringResource(R.string.act_next))
+                    KeyHint(keyLabel = "OK", actionLabel = if (activeMedia.playing) stringResource(R.string.act_pause) else stringResource(R.string.act_play))
+                }
+                if (movingId != null) HintSet({ hints() == Hints.MOVE }) {
+                    KeyHint(keyLabel = "◀ ▶", actionLabel = stringResource(R.string.act_move))
+                    KeyHint(keyLabel = "OK", actionLabel = stringResource(R.string.act_done))
+                }
             }
         }
     }
@@ -834,6 +848,20 @@ fun KeyHint(keyLabel: String, actionLabel: String) {
     }
 }
 
+/** Which key hints the home screen's footer shows. */
+private enum class Hints { APP, OPEN, PLAYER, MOVE }
+
+/** A set of key hints, laid out always and drawn only while [shown]. */
+@Composable
+private fun HintSet(shown: () -> Boolean, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.drawWithContent { if (shown()) drawContent() },
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
 /** The home screen as a handler sees it when it runs: the newest state and selection, clamped to what exists. */
 private class HomeNow(state: LauncherState, selection: HomeSelection) {
     val entries = state.homeEntries
@@ -865,19 +893,21 @@ private fun rememberSelected(key: Any, selected: () -> Boolean): Boolean {
 @Composable
 private fun DockLabel(selection: HomeSelection, actions: List<SystemAction>) {
     val labelFade = remember { MotionScheme.standard() }.defaultEffectsSpec<Float>()
-    val selected by remember(actions) {
-        derivedStateOf { if (selection.zone == Zone.SYSTEM && actions.isNotEmpty()) actions[selection.sys.coerceIn(0, actions.lastIndex)] else null }
-    }
-    val label = selected?.let { stringResource(it.label) }.orEmpty()
-    Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-        AnimatedContent(
-            targetState = label,
-            transitionSpec = { fadeIn(labelFade) togetherWith fadeOut(labelFade) },
-            label = "sysLabel",
-        ) { text ->
-            if (text.isNotEmpty()) {
-                Text(text = text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    val color = MaterialTheme.colorScheme.primary
+    val style = MaterialTheme.typography.titleSmall
+    // One label per button, all laid out once: a move only fades them in and out in the draw phase, with no
+    // recomposition and no text layout.
+    val alphas = remember(actions) { actions.map { Animatable(0f) } }
+    LaunchedEffect(alphas) {
+        snapshotFlow { if (selection.zone == Zone.SYSTEM && actions.isNotEmpty()) selection.sys.coerceIn(0, actions.lastIndex) else -1 }
+            .collectLatest { selected ->
+                coroutineScope { alphas.forEachIndexed { i, a -> launch { a.animateTo(if (i == selected) 1f else 0f, labelFade) } } }
             }
+    }
+    // The selection announcer names the button for TalkBack.
+    Box(Modifier.height(24.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        actions.forEachIndexed { i, action ->
+            BasicText(text = stringResource(action.label), style = style, color = { color.copy(alpha = alphas[i].value) })
         }
     }
 }
