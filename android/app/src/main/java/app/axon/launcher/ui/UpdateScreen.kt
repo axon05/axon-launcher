@@ -2,7 +2,7 @@
 
 package app.axon.launcher.ui
 
-import android.animation.ValueAnimator
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
@@ -294,11 +294,12 @@ private fun Changelog(notes: String, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
     val idleSpeed = with(LocalDensity.current) { IDLE_SCROLL_SPEED.toPx() }
     val canScroll = scroll.maxValue > 0
+    val resolver = LocalContext.current.contentResolver
     // Idle drift: stops as soon as the card has focus (the remote scrolls it then) and starts again from where it
     // is after focus leaves. A swipe on a touch screen takes over too; the drift waits and goes on. Off when the
     // system's animations are off.
     LaunchedEffect(focused, canScroll) {
-        if (focused || !canScroll || !ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
+        if (focused || !canScroll || animationsOff(resolver)) return@LaunchedEffect
         delay(IDLE_SCROLL_WAIT_MS)
         var down = scroll.value < scroll.maxValue
         while (true) {
@@ -376,6 +377,13 @@ private fun boldParts(text: String, strong: Color): androidx.compose.ui.text.Ann
 
 /** Frames to keep asking for focus on the Update button (about a second at 60 Hz). */
 private const val FOCUS_TRIES = 60
+
+/**
+ * The system's animations are turned off. Read from the setting itself (missing means on), as Compose does:
+ * ValueAnimator's own flag can keep an old value after the setting is deleted.
+ */
+private fun animationsOff(resolver: android.content.ContentResolver): Boolean =
+    android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
 /** The changelog's idle drift: speed, pause at each end, and wait before it starts or after a swipe. */
 private val IDLE_SCROLL_SPEED = 14.dp
