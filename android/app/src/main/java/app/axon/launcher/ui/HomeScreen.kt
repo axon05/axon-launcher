@@ -129,6 +129,8 @@ class HomeSelection {
 private val TILE = 200.dp
 private val TILE_GAP = 10.dp
 private val ROW_PAD = 48.dp
+/** How far the label above the row rises while an app is moved (its tile is lifted 10 dp and 8 % larger). */
+private val MOVING_LABEL_RAISE = 16.dp
 private const val LONG_PRESS_MS = 500L
 private const val STALE_REPEAT_MS = 120L
 
@@ -468,7 +470,7 @@ fun HomeScreen(
         ) {
 
         // No name above the loading indicator while loading is simulated.
-        if (!state.dev.loadingTest) RowLabel(selection, entries, listState)
+        if (!state.dev.loadingTest) RowLabel(selection, entries, listState, moving = movingId != null)
         // Only while the home screen itself is shown: search, all apps and dialogs name their own controls.
         if (state.screen == Screen.HOME && state.overlay == Overlay.None && LocalAccessibilityInUse.current) {
             SelectionAnnouncer(selection, entries, actions, state.profile.name, state.nowPlaying)
@@ -617,7 +619,7 @@ fun HomeScreen(
  * the two tiles involved, not the home screen.
  */
 @Composable
-private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, listState: LazyListState) {
+private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, listState: LazyListState, moving: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     // Standard spatial spring for the label (no bounce, which looks restless on text).
@@ -634,6 +636,12 @@ private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, list
     val inRow = selection.zone == Zone.APPS
     val rowShown = remember { Animatable(if (inRow) 1f else 0f) }
     LaunchedEffect(inRow) { rowShown.animateTo(if (inRow) 1f else 0f, labelFade) }
+    // While an app is being moved its tile is lifted and larger, and would cover the label: the label rises
+    // out of its way with the tile's spring.
+    val raise = remember { Animatable(if (moving) 1f else 0f) }
+    val liftSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    LaunchedEffect(moving) { raise.animateTo(if (moving) 1f else 0f, liftSpec) }
+    val raisePx = with(LocalDensity.current) { MOVING_LABEL_RAISE.toPx() }
     val labelShift = remember { Animatable(0f) }
     val labelFadeIn = remember { Animatable(1f) }
     var labelTile by remember { mutableIntStateOf(tile) }
@@ -679,7 +687,7 @@ private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, list
                         val left = if (item != null) info.beforeContentPadding + item.offset else ROW_PAD.roundToPx()
                         val x = (left + labelShift.value + offset()).roundToInt()
                             .coerceIn(ROW_PAD.roundToPx() / 2, (constraints.maxWidth - p.width - ROW_PAD.roundToPx() / 2).coerceAtLeast(0))
-                        p.place(x, 0)
+                        p.place(x, -(raise.value * raisePx).roundToInt())
                     }
                 },
             )
