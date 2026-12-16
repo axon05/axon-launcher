@@ -97,6 +97,17 @@ class Updater(private val context: Context) {
         return update
     }
 
+    /**
+     * The latest release for the update simulation, whether or not it's newer than this build, with no download URL
+     * so nothing can be downloaded. A separate request that leaves the update check's stored answer alone. Null
+     * when GitHub can't be reached.
+     */
+    fun latestForSimulation(): UpdateInfo? = runCatching {
+        val release = JSONObject(latestRelease(conditional = false)!!)
+        val version = release.optString("tag_name").removePrefix("v")
+        if (version.isBlank()) null else UpdateInfo(version, "", ReleaseNotes.forTv(release.optString("body")))
+    }.getOrElse { Log.w(Axon.TAG, "Simulated update: GitHub not reachable, using the placeholder", it); null }
+
     private fun cached(): UpdateInfo? {
         val version = prefs.getString(KNOWN_VERSION, null) ?: return null
         val url = prefs.getString(KNOWN_URL, null) ?: return null
@@ -175,8 +186,11 @@ class Updater(private val context: Context) {
         }
     }
 
-    /** The latest release as JSON, or null when it didn't change since the last answer (HTTP 304). */
-    private fun latestRelease(): String? {
+    /**
+     * The latest release as JSON, or null when it didn't change since the last answer (HTTP 304). [conditional]
+     * false always fetches it and stores nothing.
+     */
+    private fun latestRelease(conditional: Boolean = true): String? {
         val connection = URL(LATEST_RELEASE).openConnection() as HttpURLConnection
         return try {
             connection.connectTimeout = 8000
@@ -186,11 +200,11 @@ class Updater(private val context: Context) {
             connection.setRequestProperty("User-Agent", "AxonLauncher/${BuildConfig.VERSION_NAME}")
             val etag = prefs.getString(ETAG, null)
             // Only trust a 304 when the answer it refers to is still stored.
-            if (etag != null && prefs.contains(KNOWN_VERSION_CHECKED)) connection.setRequestProperty("If-None-Match", etag)
+            if (conditional && etag != null && prefs.contains(KNOWN_VERSION_CHECKED)) connection.setRequestProperty("If-None-Match", etag)
             when (val code = connection.responseCode) {
                 HttpURLConnection.HTTP_NOT_MODIFIED -> null
                 in 200..299 -> connection.inputStream.use { it.readBytes() }.decodeToString().also {
-                    prefs.edit().putString(ETAG, connection.getHeaderField("ETag")).putBoolean(KNOWN_VERSION_CHECKED, true).apply()
+                    if (conditional) prefs.edit().putString(ETAG, connection.getHeaderField("ETag")).putBoolean(KNOWN_VERSION_CHECKED, true).apply()
                 }
                 else -> error("HTTP $code")
             }
