@@ -81,13 +81,15 @@ object MediaBridge {
     }
 
     fun attach(context: Context, listener: () -> Unit) {
-        appContext = context.applicationContext
+        // The application context: a manager from the activity would keep it (and its listener) alive after recreation.
+        val app = context.applicationContext
+        appContext = app
         onChange = listener
         mainHandler.post {
             try {
-                val mgr = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return@post
+                val mgr = sessionManager ?: app.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return@post
                 sessionManager = mgr
-                val cn = ComponentName(context, MediaNotificationService::class.java)
+                val cn = ComponentName(app, MediaNotificationService::class.java)
                 try {
                     mgr.removeOnActiveSessionsChangedListener(sessionListener)
                 } catch (_: Exception) {}
@@ -100,6 +102,11 @@ object MediaBridge {
                 Log.w(Axon.TAG, "Failed to attach MediaSessionManager", e)
             }
         }
+    }
+
+    /** The activity is gone: drop its callback so it can be freed. */
+    fun detach(listener: () -> Unit) {
+        if (onChange === listener) onChange = null
     }
 
     /** True while the notification listener is bound by the system. */
