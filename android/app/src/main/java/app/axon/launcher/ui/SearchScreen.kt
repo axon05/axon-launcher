@@ -65,7 +65,6 @@ import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -460,8 +459,8 @@ private fun SearchContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
-                                    // Expressive loading indicator.
-                                    LoadingIndicator(Modifier.size(56.dp))
+                                    // Expressive loading indicator, on its own surface: it keeps moving while results arrive.
+                                    SurfaceLoadingIndicator(size = 56.dp)
                                     Text(stringResource(R.string.search_loading), style = type.bodyLargeEmphasized, color = scheme.onSurfaceVariant)
                                 }
                                 Phase.Failed -> Notice(Icons.Rounded.CloudOff, stringResource(R.string.search_failed))
