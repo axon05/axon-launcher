@@ -51,6 +51,7 @@ class HomeActivity : ComponentActivity() {
     private lateinit var batteries: DeviceBatteries
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val nowPlayingListener: () -> Unit = { refreshNowPlaying() }
     /** False on a devkit (a phone): the launcher then runs in a 16:9 frame and leaves the phone's home screen alone. */
     private val tv by lazy { isTv(this) }
     private val contentSearch by lazy { ContentSearch(this) }
@@ -607,7 +608,7 @@ class HomeActivity : ComponentActivity() {
         super.onStart()
         state = state.copy(visible = true)
         batteries.start()
-        MediaBridge.attach(this) { refreshNowPlaying() }
+        MediaBridge.attach(this, nowPlayingListener)
         refreshNowPlaying()
     }
 
@@ -655,6 +656,8 @@ class HomeActivity : ComponentActivity() {
         stopDebugServer()
         mainHandler.removeCallbacksAndMessages(null)
         profileSlice.close()
+        MediaBridge.detach(nowPlayingListener)
+        batteries.release()
         sounds.release()
         try { unregisterReceiver(packagesReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(configReceiver) } catch (_: Exception) {}
