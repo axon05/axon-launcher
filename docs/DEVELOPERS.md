@@ -109,7 +109,11 @@ adb shell settings put secure enabled_accessibility_services \
     "$OLD:com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
 adb shell uiautomator dump && adb shell cat /sdcard/window_dump.xml
 adb shell settings put secure enabled_accessibility_services "$OLD"
+adb shell am force-stop com.google.android.marvin.talkback
 ```
+
+Stop TalkBack's process at the end: turned off through the setting, it keeps running and announces the time
+every time the TV wakes up.
 
 ## Setting up a TV over ADB
 
