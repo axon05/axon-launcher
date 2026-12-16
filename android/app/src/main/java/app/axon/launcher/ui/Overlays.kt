@@ -573,7 +573,7 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevSwitch("Touch", "Tap, hold and swipe on touch screens", dev.touch, sounds) { onAction("touch") }
             DevCycle("Player presses", "${dev.playerPressGap} ms apart", sounds) { onAction("playerPressGap") }
             DevSection("Simulations")
-            DevAction("Simulate an update", "Version 9.9.9 with a fake download", sounds) { onAction("simulateUpdate") }
+            DevAction("Simulate an update", "The current release with a fake download", sounds) { onAction("simulateUpdate") }
             DevAction("Simulate a failed update check", "As if GitHub can't be reached", sounds) { onAction("simulateUpdateFailure") }
             DevSwitch("Search offline", "The movie search fails", dev.offlineSearch, sounds) { onAction("offlineSearch") }
             DevAction("Simulate loading", "Loading indicator for 10 s with the main thread busy", sounds) { onAction("loading") }
