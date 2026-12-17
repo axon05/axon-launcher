@@ -20,7 +20,8 @@ data class UpdateInfo(val version: String, val apkUrl: String, val notes: String
 /**
  * Turns a release description (Markdown) into plain lines for the TV. Only the part above the first "---" line
  * is shown; install hints and checksums go below it. "## " lines become headings, "- " lines bullets, and
- * **bold** stays marked for the update window.
+ * **bold** stays marked for the update window. An entry's `New` or `Fix` tag becomes "[New]" / "[Fix]" after the
+ * bullet, shown as a chip; the "**Type:**" line is left out, as the chips already say it.
  * No Android types, so it's unit tested.
  */
 object ReleaseNotes {
@@ -29,8 +30,10 @@ object ReleaseNotes {
             .substringBefore("\n---")
             .lines()
             .map { it.trim() }
+            .filterNot { it.startsWith("**Type:**") }
             .map { line ->
-                line.replace(Regex("\\[([^\\]]+)\\]\\([^)]*\\)"), "$1")   // [text](url) -> text
+                line.replace(Regex("^[-*] `(New|Fix)` "), "• [$1] ")
+                    .replace(Regex("\\[([^\\]]+)\\]\\([^)]*\\)"), "$1")   // [text](url) -> text
                     .replace("__", "").replace("`", "")   // **bold** stays for the update window
                     .replace(Regex("^[-*] "), "• ")
                     .replace(Regex("^#+ "), "# ")
