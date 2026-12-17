@@ -1,4 +1,7 @@
-# Developer guide
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/header-developers-dark.svg">
+  <img alt="Developer guide: build, test and release Axon Launcher" src="images/header-developers-light.svg" width="100%">
+</picture>
 
 Everything you need to build, debug and release Axon Launcher. For what the launcher does and how to install it,
 see the [README](../README.md).
@@ -11,6 +14,7 @@ see the [README](../README.md).
 - [Network debugging](#network-debugging)
 - [Logs](#logs)
 - [Releases and automatic updates](#releases-and-automatic-updates)
+- [Graphics](#graphics)
 - [Project layout](#project-layout)
 
 ## Building
@@ -521,7 +525,7 @@ To publish a release:
 2. Build the release APK with the release key and name it `axon-launcher.apk`.
 3. Write `docs/releases/v<versionName>-tests.md` (devices, planned tests with expected results) before testing,
    then test on the TV and fill in the results.
-4. Write `docs/releases/v<versionName>.md` and add it to [docs/releases](releases/README.md).
+4. Write `docs/releases/v<versionName>.md` with its type, New, Fix or New + Fix, as chips under the title.
 5. Create a GitHub release with tag `v<versionName>`, attach the APK and link both files in the notes.
 
 The launcher downloads the APK, checks that it is this app in a higher version, and hands it to Android's
@@ -533,11 +537,11 @@ The release description is shown in the update window on the TV. Everything abov
 shown; put install hints and checksums below it:
 
 ```markdown
-## What's new
-- **Short title.** One or two sentences about the change.
+**Type:** New + Fix
 
-## Improvements
-- One line per improvement.
+## What's new
+- `New` **Short title.** One or two sentences about the change.
+- `Fix` **Short title.** What went wrong before, and what happens now.
 
 [Documentation](…/docs/releases/v1.2.3.md) · [Test protocol](…/docs/releases/v1.2.3-tests.md)
 
@@ -549,9 +553,28 @@ shown; put install hints and checksums below it:
 Requires Android TV 9 or newer · SHA-256: `…`
 ```
 
-`## ` lines become headings and `- ` lines bullets on the TV; bold, code and links are shown as plain text.
+`## ` lines become headings and `- ` lines bullets on the TV; a `` `New` `` or `` `Fix` `` right after the dash
+becomes a chip in the TV's language, and the `**Type:**` line is left out. Bold stays bold; other code and links are
+shown as plain text.
+
+## Graphics
+
+The banner, the feature cards, the page headers and the architecture in these docs are generated, not drawn: dark
+and light always match, and the text is the app's own font, Google Sans Flex, as outlines. Screenshots are real,
+taken on the TV with test data.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install fonttools uharfbuzz
+.venv/bin/python docs/design/graphics.py          # banner, features, headers, architecture, chips
+.venv/bin/python docs/design/graphics.py --gif    # the same, plus the animated banners (needs rsvg-convert, ffmpeg)
+```
 
 ## Project layout
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/architecture-dark.svg">
+  <img alt="Architecture: HomeActivity in the centre; KeyRemapService, MediaNotificationService and ProgressSurface feed it; Updater, ContentSearch and Weather fetch data from outside" src="images/architecture-light.svg" width="100%">
+</picture>
 
 ```
 android/app/src/main/java/app/axon/launcher/
@@ -579,4 +602,6 @@ android/app/src/main/res/
 android/app/src/main/baseline-prof.txt  Baseline Profile (generated, see Benchmarks and Baseline Profile)
 android/benchmark/         Baseline Profile generator and Macrobenchmarks
 .github/workflows/ci.yml   CI: unit tests, lint, debug build
+docs/                      Guides, release documentation and test protocols, screenshots and graphics
+docs/design/               Generator for the graphics in docs/images (see the design language)
 ```
