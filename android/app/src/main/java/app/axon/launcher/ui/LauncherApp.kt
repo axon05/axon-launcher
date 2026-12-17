@@ -153,7 +153,13 @@ fun LauncherApp(
             )
             // Kept while the launcher is visible, released when another app is in front.
             if (state.visible || state.screen == Screen.ALL_APPS) AllAppsScreen(
-                state = state,
+                allEntries = state.allEntries,
+                lastUsed = state.lastUsed,
+                sort = state.allAppsSort,
+                hidden = state.hidden,
+                runningAppId = state.runningAppId,
+                batteries = state.batteries,
+                noOverlay = state.overlay == Overlay.None,
                 appArt = appArt,
                 sounds = sounds,
                 onToggleSort = onToggleAllAppsSort,
