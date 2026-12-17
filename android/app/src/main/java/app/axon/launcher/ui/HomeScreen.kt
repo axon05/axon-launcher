@@ -288,7 +288,7 @@ fun HomeScreen(
         if (movingNow != null) {
             // Moving a tile: tap where it should go, tap the tile itself to finish.
             val from = n.entries.indexOfFirst { it.appId == movingNow }
-            if (i == from || i >= n.entries.size || from < 0) { sounds.playSelect(); onFinishMoving() } else { sounds.playMove(); onMoveBy(i - from) }
+            if (i == from || i >= n.entries.size || from < 0) { sounds.playSelect(); onFinishMoving() } else { sounds.playMove(); onMoveBy(i - from); tileIdx = i }
             return
         }
         zone = Zone.APPS
@@ -339,8 +339,10 @@ fun HomeScreen(
         }
         if (e.type != KeyEventType.KeyDown) return false
         when (e.key) {
-            Key.DirectionLeft -> if (i > 0) { sounds.playMove(); onMoveBy(-1) } else bump(rowShake, -1f)
-            Key.DirectionRight -> if (i in 0 until n.entries.lastIndex) { sounds.playMove(); onMoveBy(1) } else bump(rowShake, 1f)
+            // The new order is set at once, so the selection moves with the tile in the same frame. Left to the
+            // effect above, it would follow a frame later, and the label would show the neighbour's name meanwhile.
+            Key.DirectionLeft -> if (i > 0) { sounds.playMove(); onMoveBy(-1); tileIdx = i - 1 } else bump(rowShake, -1f)
+            Key.DirectionRight -> if (i in 0 until n.entries.lastIndex) { sounds.playMove(); onMoveBy(1); tileIdx = i + 1 } else bump(rowShake, 1f)
             Key.DirectionUp, Key.DirectionDown -> sounds.playEdge()
             else -> return false
         }
