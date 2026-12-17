@@ -34,6 +34,8 @@ data class ProgressTrack(
     val playing: Boolean,
     val activeColor: Int,
     val trackColor: Int,
+    /** Right-to-left layout: the bar fills from the right and the wave travels to the left. */
+    val rtl: Boolean = false,
 ) {
     fun progress(now: Long): Float {
         if (durationMs <= 0) return 0f
@@ -70,6 +72,15 @@ class WavyBar(density: Float) {
     }
 
     fun draw(canvas: Canvas, width: Float, height: Float, track: ProgressTrack, now: Long) {
+        if (!track.rtl) return drawLtr(canvas, width, height, track, now)
+        // Right to left: the same bar, mirrored.
+        canvas.save()
+        canvas.scale(-1f, 1f, width / 2f, 0f)
+        drawLtr(canvas, width, height, track, now)
+        canvas.restore()
+    }
+
+    private fun drawLtr(canvas: Canvas, width: Float, height: Float, track: ProgressTrack, now: Long) {
         val cy = height / 2f
         val start = stroke / 2f
         val end = width - stroke / 2f
