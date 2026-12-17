@@ -502,8 +502,8 @@ fun AboutPanel(
                 supporting = stringResource(R.string.about_version, version, app.axon.launcher.BuildConfig.VERSION_CODE),
             )
             ActionItem(
-                stringResource(R.string.about_made_by, "axon05"), Icons.Rounded.Person, sounds, {},
-                supporting = "github.com/axon05",
+                stringResource(R.string.about_made_by, "Felix Beckmann"), Icons.Rounded.Person, sounds, {},
+                supporting = "axon05 · github.com/axon05",
                 leading = { PrideFlag() },
             )
             // Shows a QR code to open the source code on a phone.
@@ -516,7 +516,7 @@ fun AboutPanel(
                 ActionItem("Developer options", Icons.Rounded.DeveloperMode, sounds, onOpenDeveloper, supporting = "Test data, overlays and simulations")
             }
             DevSection(stringResource(R.string.about_licenses))
-            LicenseItem("Axon Launcher", "MIT License · axon05", sounds)
+            LicenseItem("Axon Launcher", "MIT License · © 2026 Felix Beckmann", sounds)
             LicenseItem("CleanFrame TV", "App and input list, remote buttons · MIT License · Nathan Clark", sounds)
             LicenseItem("Google Sans Flex", "SIL Open Font License 1.1 · Google LLC", sounds)
             LicenseItem("Jetpack Compose, Material 3, AndroidX", "Apache License 2.0 · Google LLC", sounds)
