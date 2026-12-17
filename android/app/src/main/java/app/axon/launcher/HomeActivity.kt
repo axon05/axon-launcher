@@ -681,6 +681,8 @@ class HomeActivity : ComponentActivity() {
         state = state.copy(
             screen = Screen.HOME,
             overlay = Overlay.None,
+            // Home also ends moving a tile (like Back): the selection goes back to the first tile.
+            movingAppId = null,
             homeResetSignal = state.homeResetSignal + 1,
         )
     }
