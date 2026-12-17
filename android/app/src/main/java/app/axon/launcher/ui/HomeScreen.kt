@@ -236,19 +236,26 @@ fun HomeScreen(
     // Keep the selected tile fully visible, scrolling only as much as needed (a new move cancels the last scroll).
     LaunchedEffect(tileCount) {
         snapshotFlow { tileIdx.coerceIn(0, tileCount - 1) }.collectLatest { tile ->
-            val info = listState.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.index == tile }
-            if (item == null) {
-                listState.scrollToItem((tile - 1).coerceAtLeast(0))
-                return@collectLatest
+            // Checked until it holds: moving a tile changes the order and asks the row to keep its place, which
+            // is measured in the next frame and stops a running scroll. Measured from before that, fast moves
+            // left the row half scrolled with the tile cut off at the edge.
+            repeat(4) {
+                withFrameNanos { }
+                val info = listState.layoutInfo
+                val item = info.visibleItemsInfo.firstOrNull { it.index == tile }
+                if (item == null) {
+                    listState.scrollToItem((tile - 1).coerceAtLeast(0))
+                    return@repeat
+                }
+                val end = info.viewportEndOffset - info.afterContentPadding
+                val delta = when {
+                    item.offset < 0 -> item.offset.toFloat()
+                    item.offset + item.size > end -> (item.offset + item.size - end).toFloat()
+                    else -> 0f
+                }
+                if (delta == 0f) return@collectLatest
+                listState.animateScrollBy(delta, scrollSpec)
             }
-            val end = info.viewportEndOffset - info.afterContentPadding
-            val delta = when {
-                item.offset < 0 -> item.offset.toFloat()
-                item.offset + item.size > end -> (item.offset + item.size - end).toFloat()
-                else -> 0f
-            }
-            if (delta != 0f) listState.animateScrollBy(delta, scrollSpec)
         }
     }
 
@@ -297,8 +304,8 @@ fun HomeScreen(
         val n = now()
         val movingNow = liveState.value.movingAppId
         if (movingNow != null) {
-            // Moving a tile: tap where it should go, tap the tile itself to finish.
-            val from = n.entries.indexOfFirst { it.appId == movingNow }
+            // Moving a tile: tap where it should go, tap the tile itself to finish. Its place is the selection.
+            val from = tileIdx.coerceIn(0, n.entries.lastIndex)
             if (i == from || i >= n.entries.size || from < 0) { sounds.playSelect(); onFinishMoving() } else { sounds.playMove(); moveTile(from, i) }
             return
         }
@@ -333,9 +340,10 @@ fun HomeScreen(
     val onPlayerTap = remember { { tapTop(player = true, hold = false) } }
     val onPlayerHold = remember { { tapTop(player = true, hold = true) } }
 
-    // Edit mode: the selection follows the tile being moved.
+    // Edit mode: the selection starts on the tile being moved and then moves with it (moveTile). Not keyed on the
+    // order: that is the last composition's and lags behind fast keys, so it would pull the selection back.
     val movingId = state.movingAppId
-    LaunchedEffect(movingId, entries) {
+    LaunchedEffect(movingId, entries.size) {
         val i = entries.indexOfFirst { it.appId == movingId }
         if (movingId != null && i >= 0) { zone = Zone.APPS; tileIdx = i }
     }
@@ -343,12 +351,17 @@ fun HomeScreen(
     /** Keys while moving a tile: left/right moves it, OK finishes (Back is handled by LauncherApp). */
     fun onMoveKey(e: KeyEvent): Boolean {
         val n = now()
-        val i = n.entries.indexOfFirst { it.appId == liveState.value.movingAppId }
+        // The selection is the tile's place: it changes with every key at once, while the entries here are those
+        // of the last composition and lag behind when keys come faster than frames.
+        val i = tileIdx.coerceIn(0, n.entries.lastIndex)
         if (e.key in OK_KEYS) {
             if (e.type == KeyEventType.KeyUp) { sounds.playSelect(); onFinishMoving() }
             return true
         }
         if (e.type != KeyEventType.KeyDown) return false
+        // Held key: repeats that queued up while a frame took long are dropped, as on the row, so the tile
+        // stops where it is when the key is let go instead of running on.
+        if (e.nativeKeyEvent.repeatCount > 0 && SystemClock.uptimeMillis() - e.nativeKeyEvent.eventTime > STALE_REPEAT_MS) return true
         when (e.key) {
             // The new order is set at once, so the selection moves with the tile in the same frame. Left to the
             // effect above, it would follow a frame later, and the label would show the neighbour's name meanwhile.
@@ -506,7 +519,8 @@ fun HomeScreen(
             ) {
                 itemsIndexed(entries, key = { _, e -> e.appId }) { i, e ->
                     val moving = e.appId == movingId
-                    val isSelected = { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == i }
+                    // Reads selection, not the local delegates, so the lambda stays equal and unchanged tiles skip.
+                    val isSelected = { selection.zone == Zone.APPS && selection.tile.coerceIn(0, tileCount - 1) == i }
                     HomeTile(
                         entry = e,
                         appArt = appArt,
@@ -515,6 +529,8 @@ fun HomeScreen(
                         pulse = pulse,
                         tileSize = TILE,
                         moving = moving,
+                        canMoveStart = moving && i > 0,
+                        canMoveEnd = moving && i < entries.lastIndex,
                         // Lifted and selected tiles draw above their neighbours.
                         modifier = Modifier
                             // Like zIndex, but the selection is read while placing, so a move recomposes nothing.
@@ -532,7 +548,7 @@ fun HomeScreen(
                     HomeTile(
                         entry = null,
                         appArt = appArt,
-                        selected = { zone == Zone.APPS && tileIdx.coerceIn(0, tileCount - 1) == entries.size },
+                        selected = { selection.zone == Zone.APPS && selection.tile.coerceIn(0, tileCount - 1) == entries.size },
                         running = false,
                         pulse = pulse,
                         tileSize = TILE,
@@ -576,7 +592,9 @@ fun HomeScreen(
                     ) {
                         actions.forEachIndexed { i, action ->
                             SystemButton(
-                                action = action, selected = { zone == Zone.SYSTEM && sysIdx.coerceIn(0, actions.lastIndex) == i }, pulse = pulse,
+                                // Reads selection, not the local delegates: those are new objects in every
+                                // composition, so a lambda holding them would make every button recompose.
+                                action = action, selected = { selection.zone == Zone.SYSTEM && selection.sys.coerceIn(0, actions.lastIndex) == i }, pulse = pulse,
                                 badge = action == SystemAction.SETTINGS && state.update != null,
                                 modifier = Modifier.tapOrHold({ tapSystem(i) }),
                             )
@@ -655,12 +673,17 @@ private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, list
     val liftSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(moving) { raise.animateTo(if (moving) 1f else 0f, liftSpec) }
     val raisePx = with(LocalDensity.current) { MOVING_LABEL_RAISE.toPx() }
+    val movingNow = rememberUpdatedState(moving)
+    val tileSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val labelShift = remember { Animatable(0f) }
     val labelFadeIn = remember { Animatable(1f) }
     var labelTile by remember { mutableIntStateOf(tile) }
     var shownTitle by remember { mutableStateOf(title) }
     var previousTitle by remember { mutableStateOf("") }
     var labelDir by remember { mutableIntStateOf(1) }
+    // The glide and the fade run in their own scope: a new tile while they run must not cancel them halfway,
+    // which left the label off its tile or the old name faintly showing. A new one replaces the running one.
+    val labelScope = rememberCoroutineScope()
     LaunchedEffect(title, tile) {
         val steps = labelTile - tile
         labelTile = tile
@@ -668,11 +691,13 @@ private fun RowLabel(selection: HomeSelection, entries: List<CatalogEntry>, list
             previousTitle = shownTitle
             shownTitle = title
             labelDir = if (steps > 0) -1 else 1
-            launch { labelFadeIn.snapTo(0f); labelFadeIn.animateTo(1f, labelFade) }
+            labelScope.launch { labelFadeIn.snapTo(0f); labelFadeIn.animateTo(1f, labelFade) }
         }
         if (steps == 0) return@LaunchedEffect
         labelShift.snapTo((labelShift.value + steps * pitchPx).coerceIn(-2 * pitchPx, 2 * pitchPx))
-        labelShift.animateTo(0f, labelSpec)
+        // While moving, the label rides on the lifted tile: the same spring as the tile's placement, so it
+        // doesn't trail behind it.
+        labelScope.launch { labelShift.animateTo(0f, if (movingNow.value) tileSpec else labelSpec) }
     }
 
     // Both labels are BasicText with colour lambdas, so the cross-fade needs no layer. Positions are set in
