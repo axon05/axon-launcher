@@ -1,6 +1,11 @@
 package app.axon.launcher.ui
 
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -149,6 +154,9 @@ fun HomeTile(
     modifier: Modifier = Modifier,
     /** Edit mode: the tile is lifted (bigger, with shadow) while it's being moved. */
     moving: Boolean = false,
+    /** While moving: arrows on the sides it can still go to (towards the start, towards the end). */
+    canMoveStart: Boolean = false,
+    canMoveEnd: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
@@ -167,36 +175,75 @@ fun HomeTile(
                 shadowElevation = 18.dp.toPx() * l.coerceAtLeast(0f)
                 shape = RoundedCornerShape(HomeTileCorner)
                 clip = false
-            }
-            .selectionFrame(frame, scheme.primary, scheme.tertiary, HomeTileCorner),
+            },
     ) {
-        Card(
-            modifier = Modifier.fillMaxSize(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = if (entry == null) scheme.surfaceContainerHigh else scheme.secondaryContainer,
-            ),
-        ) {
-            if (entry == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    // An Icon whose tint is chosen while drawing.
-                    val painter = rememberVectorPainter(Icons.Rounded.Apps)
-                    val label = stringResource(R.string.all_apps)
-                    val selectedTint = ColorFilter.tint(scheme.primary)
-                    val restTint = ColorFilter.tint(scheme.onSurfaceVariant)
-                    Box(
-                        Modifier
-                            .size(tileSize * 0.4f)
-                            .semantics { contentDescription = label; role = Role.Image }
-                            .drawBehind { with(painter) { draw(size, colorFilter = if (selected()) selectedTint else restTint) } },
-                    )
+        // The frame belongs to the card; the move arrows come after it, so they are drawn on top of the frame.
+        Box(Modifier.fillMaxSize().selectionFrame(frame, scheme.primary, scheme.tertiary, HomeTileCorner)) {
+            Card(
+                modifier = Modifier.fillMaxSize(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = if (entry == null) scheme.surfaceContainerHigh else scheme.secondaryContainer,
+                ),
+            ) {
+                if (entry == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        // An Icon whose tint is chosen while drawing.
+                        val painter = rememberVectorPainter(Icons.Rounded.Apps)
+                        val label = stringResource(R.string.all_apps)
+                        val selectedTint = ColorFilter.tint(scheme.primary)
+                        val restTint = ColorFilter.tint(scheme.onSurfaceVariant)
+                        Box(
+                            Modifier
+                                .size(tileSize * 0.4f)
+                                .semantics { contentDescription = label; role = Role.Image }
+                                .drawBehind { with(painter) { draw(size, colorFilter = if (selected()) selectedTint else restTint) } },
+                        )
+                    }
+                } else {
+                    TileArtwork(entry, appArt, tileSize)
                 }
-            } else {
-                TileArtwork(entry, appArt, tileSize)
             }
+        }
+        if (moving || lift.value > 0f) {
+            MoveArrow(start = true, shown = canMoveStart, lift = lift, modifier = Modifier.align(Alignment.CenterStart))
+            MoveArrow(start = false, shown = canMoveEnd, lift = lift, modifier = Modifier.align(Alignment.CenterEnd))
         }
     }
 }
+
+/**
+ * A round handle on the edge of a lifted tile, pointing where it can still be moved. It comes in with the lift
+ * and fades out at the end of the row. Decorative: the label and the hints already say what the keys do.
+ */
+@Composable
+private fun MoveArrow(start: Boolean, shown: Boolean, lift: State<Float>, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val visible = animateFloatAsState(if (shown) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "moveArrow")
+    Box(
+        modifier
+            // Centred on the tile's edge, half over the gap to the neighbour.
+            .offset(x = if (start) -MOVE_ARROW / 2 else MOVE_ARROW / 2)
+            .size(MOVE_ARROW)
+            .graphicsLayer {
+                val a = (visible.value * lift.value).coerceIn(0f, 1f)
+                alpha = a
+                scaleX = 0.6f + 0.4f * a
+                scaleY = 0.6f + 0.4f * a
+            }
+            .background(scheme.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (start) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = scheme.onPrimary,
+            modifier = Modifier.size(MOVE_ARROW * 0.75f),
+        )
+    }
+}
+
+private val MOVE_ARROW = 40.dp
 
 /**
  * Focusable card for the all apps grid. OK is handled on release: a menu opened on key down would get the
