@@ -2,6 +2,8 @@
 
 package app.axon.launcher.ui
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import app.axon.launcher.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.withFrameMillis
@@ -195,6 +197,7 @@ private fun ProgressBar(np: NowPlaying, ownSurfaceAllowed: Boolean) {
     val track = ProgressTrack(
         np.positionMs, np.durationMs, np.readAt, np.speed, np.playing,
         scheme.primary.toArgb(), scheme.secondaryContainer.toArgb(),
+        rtl = LocalLayoutDirection.current == LayoutDirection.Rtl,
     )
     // The surface follows the bar's layout position, not animations: wait until the player has settled.
     val settled by produceState(false, ownSurfaceAllowed && host != null) {
