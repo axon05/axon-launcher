@@ -20,6 +20,11 @@ class ReleaseNotesTest {
         )
     }
 
+    @Test fun tagsBecomeChipsAndTheTypeLineGoes() {
+        val md = "**Type:** New + Fix\n\n## Moving apps\n- `New` **Arrows** show the way.\n- `Fix` **Home** ends moving."
+        assertEquals("# Moving apps\n• [New] **Arrows** show the way.\n• [Fix] **Home** ends moving.", ReleaseNotes.forTv(md))
+    }
+
     @Test fun withoutARuleEverythingIsShown() {
         assertEquals("Just one line.", ReleaseNotes.forTv("\r\nJust one line.\r\n"))
     }
