@@ -2,6 +2,10 @@
 
 package app.axon.launcher.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +45,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -209,6 +214,8 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
     val shown by animateFloatAsState(progress, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "progress")
     val label = if (updating) "${stringResource(R.string.update_downloading)} ${(progress * 100).toInt()} %"
     else stringResource(R.string.update_install)
+    // Fills from the start edge: from the right in right-to-left languages.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -218,7 +225,11 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
             .padding(5.dp)
             .clip(CircleShape)
             .background(if (updating) scheme.surfaceContainerHighest else scheme.primary)
-            .drawBehind { if (updating) drawRect(scheme.primary, size = size.copy(width = size.width * shown)) }
+            .drawBehind {
+                if (!updating) return@drawBehind
+                val w = size.width * shown
+                drawRect(scheme.primary, topLeft = Offset(if (rtl) size.width - w else 0f, 0f), size = size.copy(width = w))
+            }
             .tapOrHold({ if (!updating) { sounds.playSelect(); onInstall() } })
             .ignoreForeignOkPress()
             .onPreviewKeyEvent { e ->
@@ -241,7 +252,11 @@ private fun InstallButton(updating: Boolean, progress: Float, sounds: UiSounds, 
             Box(
                 Modifier
                     .matchParentSize()
-                    .drawWithContent { clipRect(right = size.width * shown) { this@drawWithContent.drawContent() } },
+                    .drawWithContent {
+                        val w = size.width * shown
+                        if (rtl) clipRect(left = size.width - w) { this@drawWithContent.drawContent() }
+                        else clipRect(right = w) { this@drawWithContent.drawContent() }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = style, color = scheme.onPrimary)
@@ -344,19 +359,52 @@ private fun Changelog(notes: String, modifier: Modifier) {
                 Text(stringResource(R.string.update_settings_sub), style = type.bodyLarge, color = scheme.onSurfaceVariant)
             }
             // The card already says "What's new": a heading at the very top of the notes would repeat it.
+            // The notes are English: in a right-to-left language each line still takes its direction from its own
+            // text, so a full stop stays at the end of the sentence.
+            val notesStyle = type.bodyLarge.copy(textDirection = TextDirection.Content)
             val lines = notes.lines().dropWhile { it.isBlank() }.let { if (it.firstOrNull()?.startsWith("# ") == true) it.drop(1) else it }
             for (line in lines) {
                 when {
                     line.isBlank() -> Spacer(Modifier.height(6.dp))
-                    line.startsWith("# ") -> Text(line.removePrefix("# "), style = type.titleMediumEmphasized, color = scheme.primary)
+                    line.startsWith("# ") -> Text(line.removePrefix("# "), style = type.titleMediumEmphasized.copy(textDirection = TextDirection.Content), color = scheme.primary)
                     line.startsWith("• ") -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.padding(top = 9.dp).size(6.dp).clip(CircleShape).background(scheme.primary))
-                        Text(boldParts(line.removePrefix("• "), scheme.onSurface), style = type.bodyLarge, color = scheme.onSurfaceVariant)
+                        val tag = TAG.find(line)
+                        if (tag != null) {
+                            TagChip(fix = tag.groupValues[1] == "Fix")
+                        } else {
+                            Box(Modifier.padding(top = 9.dp).size(6.dp).clip(CircleShape).background(scheme.primary))
+                        }
+                        val text = if (tag != null) line.substring(tag.range.last + 1) else line.removePrefix("• ")
+                        Text(boldParts(text, scheme.onSurface), style = notesStyle, color = scheme.onSurfaceVariant)
                     }
-                    else -> Text(boldParts(line, scheme.onSurface), style = type.bodyLarge, color = scheme.onSurfaceVariant)
+                    else -> Text(boldParts(line, scheme.onSurface), style = notesStyle, color = scheme.onSurfaceVariant)
                 }
             }
         }
+    }
+}
+
+/** An entry's tag from [ReleaseNotes.forTv]: "• [New] " or "• [Fix] ". */
+private val TAG = Regex("^• \\[(New|Fix)] ")
+
+/** New or Fix in front of a changelog entry, as a small chip in two colours; all chips have one width. */
+@Composable
+private fun TagChip(fix: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .widthIn(min = 76.dp)
+            .clip(CircleShape)
+            .background(if (fix) scheme.tertiaryContainer else scheme.primaryContainer)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(if (fix) R.string.update_tag_fix else R.string.update_tag_new),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (fix) scheme.onTertiaryContainer else scheme.onPrimaryContainer,
+            maxLines = 1,
+        )
     }
 }
 
