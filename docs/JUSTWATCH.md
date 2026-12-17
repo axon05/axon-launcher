@@ -1,9 +1,12 @@
-# JustWatch's terms for its API
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/header-justwatch-dark.svg">
+  <img alt="JustWatch's terms: what JustWatch says about using its API" src="images/header-justwatch-light.svg" width="100%">
+</picture>
 
 Axon Launcher's movie and show search asks JustWatch's catalogue (`apis.justwatch.com/graphql`) and loads posters
 from `images.justwatch.com`. JustWatch offers no public, documented API; its official Data API is for partners
-under contract. This page collects what JustWatch has said about using the API, word for word, with the
-evidence that the statement comes from JustWatch. Permission for Axon was also asked by email to
+under contract. This page collects what JustWatch has said about using the API, word for word, and where
+the statement comes from. Permission for Axon was also asked by email to
 data-partner@justwatch.com on 2026-12-03; no answer yet.
 
 ## The statement
@@ -28,7 +31,7 @@ The first version, from 2019, said:
 
 Both versions were added by Philipp Defner (GitHub [`dewey`](https://github.com/dewey)), who works at JustWatch:
 
-| Evidence | Date | Link |
+| What | Date | Link |
 |---|---|---|
 | Commit "Add disclaimer to README", the first version | 2019-07-16 16:26 UTC | [aaf9b0d](https://github.com/dawoudt/JustWatchAPI/commit/aaf9b0d9a44d38d42949ab8ae825a390e2d479f6) |
 | Commit "Add disclaimer", the current version | 2023-07-12 14:37 UTC | [d29fdee](https://github.com/dawoudt/JustWatchAPI/commit/d29fdee4178585d4d5ab3ffab7c9efc91433daec) |
