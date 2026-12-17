@@ -100,6 +100,8 @@
     <string name="update_checking">Проверка …</string>
     <string name="update_check_failed">GitHub сейчас недоступен</string>
     <string name="update_whats_new">Что нового</string>
+    <string name="update_tag_new">Новое</string>
+    <string name="update_tag_fix">Исправлено</string>
     <string name="about_title">Об Axon Launcher</string>
     <string name="about_version">Версия %1$s (%2$d)</string>
     <string name="about_made_by">С гордостью разработано %1$s</string>
