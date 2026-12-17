@@ -278,6 +278,17 @@ fun HomeScreen(
         }
     }
 
+    /**
+     * Moves the lifted tile from one place to another. The row keeps its scroll position by place, not by app:
+     * a lazy row otherwise keeps its first visible app in view, so moving that app would scroll the row with it
+     * and push its neighbour out at the left.
+     */
+    fun moveTile(from: Int, to: Int) {
+        listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        onMoveBy(to - from)
+        tileIdx = to
+    }
+
     // Touch (a phone as devkit): a tap selects like the remote and acts at once; holding a tile opens its options.
     // Only while the home screen itself shows: the search and all apps leave parts of it under their gaps.
     fun touchable() = liveState.value.let { it.screen == Screen.HOME && it.overlay == Overlay.None }
@@ -288,7 +299,7 @@ fun HomeScreen(
         if (movingNow != null) {
             // Moving a tile: tap where it should go, tap the tile itself to finish.
             val from = n.entries.indexOfFirst { it.appId == movingNow }
-            if (i == from || i >= n.entries.size || from < 0) { sounds.playSelect(); onFinishMoving() } else { sounds.playMove(); onMoveBy(i - from); tileIdx = i }
+            if (i == from || i >= n.entries.size || from < 0) { sounds.playSelect(); onFinishMoving() } else { sounds.playMove(); moveTile(from, i) }
             return
         }
         zone = Zone.APPS
@@ -341,8 +352,8 @@ fun HomeScreen(
         when (e.key) {
             // The new order is set at once, so the selection moves with the tile in the same frame. Left to the
             // effect above, it would follow a frame later, and the label would show the neighbour's name meanwhile.
-            Key.DirectionLeft -> if (i > 0) { sounds.playMove(); onMoveBy(-1); tileIdx = i - 1 } else bump(rowShake, -1f)
-            Key.DirectionRight -> if (i in 0 until n.entries.lastIndex) { sounds.playMove(); onMoveBy(1); tileIdx = i + 1 } else bump(rowShake, 1f)
+            Key.DirectionLeft -> if (i > 0) { sounds.playMove(); moveTile(i, i - 1) } else bump(rowShake, -1f)
+            Key.DirectionRight -> if (i in 0 until n.entries.lastIndex) { sounds.playMove(); moveTile(i, i + 1) } else bump(rowShake, 1f)
             Key.DirectionUp, Key.DirectionDown -> sounds.playEdge()
             else -> return false
         }
