@@ -334,7 +334,8 @@ class HomeActivity : ComponentActivity() {
                 it.hardware = hardware
                 it.outline = devOverrides.barOutline
                 surface = it
-                content.addView(it, android.widget.FrameLayout.LayoutParams(0, 0))
+                // Placed by its left margin: pinned to the left, or a right-to-left layout would put it at the right edge.
+                content.addView(it, android.widget.FrameLayout.LayoutParams(0, 0, android.view.Gravity.TOP or android.view.Gravity.LEFT))
             }
         }
 
