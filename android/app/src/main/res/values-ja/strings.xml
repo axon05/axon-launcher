@@ -100,6 +100,8 @@
     <string name="update_checking">確認中 …</string>
     <string name="update_check_failed">現在 GitHub に接続できません</string>
     <string name="update_whats_new">新機能</string>
+    <string name="update_tag_new">新機能</string>
+    <string name="update_tag_fix">修正</string>
     <string name="about_title">Axon Launcher について</string>
     <string name="about_version">バージョン %1$s (%2$d)</string>
     <string name="about_made_by">%1$s がプライドを込めて開発</string>
