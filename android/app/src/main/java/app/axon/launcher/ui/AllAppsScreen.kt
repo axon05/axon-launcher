@@ -74,7 +74,16 @@ import app.axon.launcher.UiSounds
 /** All apps and inputs in a grid, with a connected button group for sorting. */
 @Composable
 fun AllAppsScreen(
-    state: LauncherState,
+    // Only the fields it shows, not the whole state: hidden behind the home screen it would otherwise recompose
+    // on every change there, such as each step of moving a tile.
+    allEntries: List<CatalogEntry>,
+    lastUsed: Map<String, Long>,
+    sort: AllAppsSort,
+    hidden: List<String>,
+    runningAppId: String?,
+    batteries: List<app.axon.launcher.DeviceBattery>,
+    /** No overlay (options, update) is open over it. */
+    noOverlay: Boolean,
     appArt: AppArt,
     sounds: UiSounds,
     onToggleSort: () -> Unit,
@@ -90,12 +99,12 @@ fun AllAppsScreen(
     val pulse = rememberSelectionColor()
     val labelFade = remember { MotionScheme.standard() }.defaultEffectsSpec<Float>()
 
-    val allSorted = remember(state.allEntries, state.lastUsed, state.allAppsSort) {
-        AppOrder.sortAllApps(state.allEntries, state.lastUsed, state.allAppsSort)
+    val allSorted = remember(allEntries, lastUsed, sort) {
+        AppOrder.sortAllApps(allEntries, lastUsed, sort)
     }
     // Hidden apps sit behind a "Hidden apps" row at the end; it opens and closes with OK.
-    val visibleEntries = remember(allSorted, state.hidden) { AppOrder.withoutHidden(allSorted, state.hidden) }
-    val hiddenEntries = remember(allSorted, state.hidden) { AppOrder.onlyHidden(allSorted, state.hidden) }
+    val visibleEntries = remember(allSorted, hidden) { AppOrder.withoutHidden(allSorted, hidden) }
+    val hiddenEntries = remember(allSorted, hidden) { AppOrder.onlyHidden(allSorted, hidden) }
     var showHidden by remember { mutableStateOf(false) }
     if (hiddenEntries.isEmpty()) showHidden = false
     LaunchedEffect(active) { if (!active) showHidden = false }
@@ -110,8 +119,8 @@ fun AllAppsScreen(
     LaunchedEffect(active) {
         if (active) { focusedIndex = 0; gridState.scrollToItem(0) }
     }
-    LaunchedEffect(active, state.overlay, sortedEntries.isNotEmpty()) {
-        if (active && state.overlay == Overlay.None && sortedEntries.isNotEmpty()) {
+    LaunchedEffect(active, noOverlay, sortedEntries.isNotEmpty()) {
+        if (active && noOverlay && sortedEntries.isNotEmpty()) {
             withFrameNanos { }
             runCatching { firstItemRequester.requestFocus() }
         }
@@ -133,20 +142,20 @@ fun AllAppsScreen(
                     SortButton(
                         label = stringResource(R.string.sort_recent),
                         icon = Icons.Rounded.History,
-                        checked = state.allAppsSort == AllAppsSort.RECENT,
+                        checked = sort == AllAppsSort.RECENT,
                         shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                         focusable = active,
                         sounds = sounds,
-                        onSelect = { if (state.allAppsSort != AllAppsSort.RECENT) onToggleSort() },
+                        onSelect = { if (sort != AllAppsSort.RECENT) onToggleSort() },
                     )
                     SortButton(
                         label = stringResource(R.string.sort_name),
                         icon = Icons.Rounded.SortByAlpha,
-                        checked = state.allAppsSort == AllAppsSort.NAME,
+                        checked = sort == AllAppsSort.NAME,
                         shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                         focusable = active,
                         sounds = sounds,
-                        onSelect = { if (state.allAppsSort != AllAppsSort.NAME) onToggleSort() },
+                        onSelect = { if (sort != AllAppsSort.NAME) onToggleSort() },
                     )
                 }
             }
@@ -179,7 +188,7 @@ fun AllAppsScreen(
                     AppTileCard(
                         entry = entry,
                         appArt = appArt,
-                        isRunning = state.runningAppId == entry.appId,
+                        isRunning = runningAppId == entry.appId,
                         pulse = pulse,
                         tileSize = 132.dp,
                         focusable = active,
@@ -210,7 +219,7 @@ fun AllAppsScreen(
                         AppTileCard(
                             entry = entry,
                             appArt = appArt,
-                            isRunning = state.runningAppId == entry.appId,
+                            isRunning = runningAppId == entry.appId,
                             pulse = pulse,
                             tileSize = 132.dp,
                             focusable = active,
@@ -229,7 +238,7 @@ fun AllAppsScreen(
         }
 
         // Same footer as on the home screen.
-        ScreenFooter(state.batteries, Modifier.align(Alignment.BottomCenter)) {
+        ScreenFooter(batteries, Modifier.align(Alignment.BottomCenter)) {
             KeyHint(keyLabel = stringResource(R.string.key_back), actionLabel = stringResource(R.string.act_home))
             KeyHint(keyLabel = stringResource(R.string.key_hold_ok), actionLabel = stringResource(R.string.act_options))
             KeyHint(keyLabel = "OK", actionLabel = stringResource(R.string.act_launch))
