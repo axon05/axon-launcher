@@ -61,6 +61,16 @@
     <string name="search_loading">Pesquisando em todos os serviços …</string>
     <string name="search_failed">O serviço de pesquisa não está disponível agora.</string>
     <string name="search_no_titles">Nenhum filme ou série para “%1$s”.</string>
+    <string name="search_key_title">Filmes e séries precisam de uma chave do TMDB</string>
+    <string name="search_key_text">O TMDB dá uma chave gratuita para uso pessoal e não comercial: crie uma conta em themoviedb.org, peça uma chave em Configurações → API e digite-a aqui.</string>
+    <string name="search_key_rejected">O TMDB não aceitou a chave. Verifique-a em Configurações → Chave do TMDB.</string>
+    <string name="tmdb_key_title">Chave do TMDB</string>
+    <string name="tmdb_key_set">Definida: filmes e séries aparecem na pesquisa</string>
+    <string name="tmdb_key_unset">Não definida: necessária para filmes e séries na pesquisa</string>
+    <string name="tmdb_key_hint">Token de acesso de leitura ou chave de API</string>
+    <string name="tmdb_key_remove">Remover</string>
+    <string name="tmdb_key_dialog_text">Crie uma conta gratuita em themoviedb.org e peça uma chave em Configurações → API. Depois digite ou cole aqui o token de acesso de leitura ou a chave de API.</string>
+    <string name="tmdb_key_dialog_set">Há uma chave definida. Digite uma nova para substituí-la, ou remova-a.</string>
     <string name="search_apps">Apps</string>
     <string name="search_in_app">Pesquisar em um app</string>
     <string name="search_hint">Pesquisar filmes, séries e apps</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">Escaneie com o celular para abrir o código-fonte</string>
     <string name="about_licenses">Licenças</string>
     <string name="about_data">Dados de filmes e séries</string>
+    <string name="about_where">Onde assistir</string>
     <string name="accent_title">Cor de destaque</string>
     <string name="accent_cyan">Ciano</string>
     <string name="accent_violet">Violeta</string>
