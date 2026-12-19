@@ -19,7 +19,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -188,7 +187,9 @@ class HomeActivity : ComponentActivity() {
         if (developer && getSharedPreferences(Axon.PREFS, MODE_PRIVATE).getBoolean(NET_DEBUG, false)) startDebugServer()
 
         if (!tv) hideSystemBars()
-        setContent {
+        // In a FocusDeferringLayout: see there why focus handed back by Android waits one frame.
+        val compose = androidx.compose.ui.platform.ComposeView(this)
+        compose.setContent {
             val dev = devOverrides
             androidx.compose.runtime.SideEffect { applyDevSideEffects() }
             val host = progressHost.current(dev.progressBar)
@@ -296,6 +297,7 @@ class HomeActivity : ComponentActivity() {
                 },
             ) } }
         }
+        setContentView(FocusDeferringLayout(this).apply { addView(compose) })
     }
 
     /** The player's progress bar on its own surface above the launcher (see [ProgressSurface]). */
