@@ -150,6 +150,7 @@ class HomeActivity : ComponentActivity() {
         applyWindowBackground(prefs.themeMode)
 
         state = LauncherState(
+            tmdbKeySet = contentSearch.key.isNotEmpty(),
             lastUsed = prefs.lastUsed(),
             themeMode = prefs.themeMode,
             accent = prefs.accent,
@@ -214,6 +215,8 @@ class HomeActivity : ComponentActivity() {
                 onStartRenameInput = { entry -> state = state.copy(overlay = Overlay.RenameInput(entry)) },
                 onToggleHidden = ::toggleHidden,
                 onSaveInputName = ::saveInputName,
+                onOpenTmdbKey = { state = state.copy(overlay = Overlay.TmdbKey) },
+                onSaveTmdbKey = { k, fromSettings -> saveTmdbKey(k); if (fromSettings) state = state.copy(overlay = Overlay.Settings) },
                 onOpenAllApps = { state = state.copy(screen = Screen.ALL_APPS, overlay = Overlay.None) },
                 onBackToHome = { state = state.copy(screen = Screen.HOME, overlay = Overlay.None) },
                 onToggleAllAppsSort = {
@@ -366,6 +369,8 @@ class HomeActivity : ComponentActivity() {
 
     private var debugServer: DebugServer? = null
     private var netDebugLabel by mutableStateOf<String?>(null)
+    /** Developer tools: result of the last TMDB key check, shown in the status card. */
+    private var tmdbCheck by mutableStateOf<String?>(null)
     /** Total time of the last frames (ns), for /api/frames. Filled only while network debugging runs. */
     private val frameTimes = ArrayDeque<Pair<Long, Long>>()
     private var frameListener: android.view.Window.OnFrameMetricsAvailableListener? = null
@@ -902,6 +907,13 @@ class HomeActivity : ComponentActivity() {
         showToast("${entry.name} an den Anfang gesetzt")
     }
 
+    /** Stores the TMDB key ("" removes it); only on this TV. */
+    private fun saveTmdbKey(key: String) {
+        contentSearch.key = key
+        tmdbCheck = null
+        state = state.copy(tmdbKeySet = contentSearch.key.isNotEmpty())
+    }
+
     private fun saveInputName(entry: CatalogEntry, newName: String) {
         catalog.saveInputNames(mapOf(entry.appId to newName))
         state = state.copy(overlay = Overlay.None)
@@ -1269,6 +1281,7 @@ class HomeActivity : ComponentActivity() {
         "Crashes" to CrashLog.summary(CrashLog.dir(this)),
         "Notification access" to if (androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)) "granted" else "not granted",
         "TV frame" to if (tv) "off (TV)" else "16:9 (no TV)",
+        "TMDB" to listOfNotNull(contentSearch.keyKind, tmdbCheck.takeIf { contentSearch.key.isNotEmpty() }).joinToString(", "),
         "Language / region" to "${resources.configuration.locales[0].toLanguageTag()} / ${android.content.res.Resources.getSystem().configuration.locales[0].country}",
     )
 
@@ -1317,6 +1330,20 @@ class HomeActivity : ComponentActivity() {
             "keys" -> { devOverrides = d.copy(keyOverlay = !d.keyOverlay); keyLog = emptyList() }
             "rtl" -> devOverrides = d.copy(rtl = !d.rtl)
             "fontScale" -> devOverrides = d.copy(fontScale = if (d.fontScale > 1f) 1f else 1.3f)
+            "checkTmdb" -> {
+                tmdbCheck = "checking …"
+                ioExecutor.execute {
+                    val result = try {
+                        "accepted (${contentSearch.check()} ms)"
+                    } catch (_: ContentSearch.KeyRejected) {
+                        "rejected"
+                    } catch (e: Exception) {
+                        if (contentSearch.key.isEmpty()) "no key" else "unreachable (${e.message})"
+                    }
+                    Log.i(Axon.TAG, "TMDB: ${contentSearch.keyKind}, $result")
+                    runOnUiThread { tmdbCheck = result }
+                }
+            }
             "offlineSearch" -> { devOverrides = d.copy(offlineSearch = !d.offlineSearch); ContentSearch.simulateOffline = devOverrides.offlineSearch }
             "testTitles" -> { devOverrides = d.copy(testTitles = !d.testTitles); ContentSearch.testTitles = devOverrides.testTitles }
             "progressBar" -> devOverrides = d.copy(progressBar = DevOverrides.BarMode.entries[(d.progressBar.ordinal + 1) % DevOverrides.BarMode.entries.size])
@@ -1487,7 +1514,7 @@ class HomeActivity : ComponentActivity() {
     /**
      * Settings via adb: `adb shell am broadcast -a app.axon.launcher.action.CONFIG` with `--ez debug true`,
      * `--es config '<json>'`, `--es searchIn <package> --es query <term>`, `--es front <packages>` or
-     * `--ez demo true` or `--ez simulateUpdate true`. Requires DUMP (adb or root). HomeActivity is exported as HOME, so its own intent
+     * `--ez demo true`, `--ez simulateUpdate true` or `--es tmdbKey <key>`. Requires DUMP (adb or root). HomeActivity is exported as HOME, so its own intent
      * extras could come from any app and aren't used for this.
      */
     private val configReceiver = object : BroadcastReceiver() {
@@ -1506,6 +1533,9 @@ class HomeActivity : ComponentActivity() {
             // `--ez simulateUpdate true`: shows the update window with the current release, nothing downloaded (see simulateUpdate()).
             if (intent.getBooleanExtra("simulateUpdate", false)) simulateUpdate()
             if (intent.hasExtra("demo")) applyDemo(intent.getBooleanExtra("demo", false))
+            // `--es tmdbKey <key>`: the user's own TMDB key for the movie and show search (`off` removes it).
+            // Stored only on this TV; never logged, shown or backed up.
+            intent.getStringExtra("tmdbKey")?.let { k -> saveTmdbKey(if (k == "off") "" else k) }
             developerExtras(intent)
             // Puts these apps at the front of the home row, in this order.
             intent.getStringExtra("front")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.let { ids ->
@@ -1551,7 +1581,7 @@ class HomeActivity : ComponentActivity() {
             "demo", "testProfiles", "testMedia", "testApps", "testInputs", "testTitles", "lowBattery", "network", "clock",
             "grid", "fps", "keys", "rtl", "fontScale", "barOutline", "progressBar", "trace", "touch", "playerPressGap", "mediaAccess", "netDebug", "crash", "clearCrashes", "dumpCrashes",
             "simulateUpdate", "simulateUpdateFailure", "offlineSearch", "trimMemory", "loading",
-            "checkUpdate", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
+            "checkUpdate", "checkTmdb", "rebind", "permissions", "clearHistory", "clearUsage", "dumpState", "resetDev", "disable",
             "open",
         )
         const val DEBUG = "debug"
