@@ -61,6 +61,16 @@
     <string name="search_loading">Поиск во всех сервисах …</string>
     <string name="search_failed">Служба поиска сейчас недоступна.</string>
     <string name="search_no_titles">Нет фильмов и сериалов по запросу «%1$s».</string>
+    <string name="search_key_title">Для фильмов и сериалов нужен ключ TMDB</string>
+    <string name="search_key_text">TMDB бесплатно выдаёт ключ для личного некоммерческого использования: создайте аккаунт на themoviedb.org, запросите ключ в разделе Настройки → API и введите его здесь.</string>
+    <string name="search_key_rejected">TMDB не принял ключ. Проверьте его в разделе Настройки → Ключ TMDB.</string>
+    <string name="tmdb_key_title">Ключ TMDB</string>
+    <string name="tmdb_key_set">Задан: фильмы и сериалы появляются в поиске</string>
+    <string name="tmdb_key_unset">Не задан: нужен для фильмов и сериалов в поиске</string>
+    <string name="tmdb_key_hint">Токен доступа для чтения или ключ API</string>
+    <string name="tmdb_key_remove">Удалить</string>
+    <string name="tmdb_key_dialog_text">Создайте бесплатный аккаунт на themoviedb.org и запросите ключ в разделе Настройки → API. Затем введите или вставьте сюда токен доступа для чтения или ключ API.</string>
+    <string name="tmdb_key_dialog_set">Ключ задан. Введите новый, чтобы заменить его, или удалите его.</string>
     <string name="search_apps">Приложения</string>
     <string name="search_in_app">Искать в приложении</string>
     <string name="search_hint">Поиск фильмов, сериалов и приложений</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">Отсканируйте телефоном, чтобы открыть исходный код</string>
     <string name="about_licenses">Лицензии</string>
     <string name="about_data">Данные о фильмах и сериалах</string>
+    <string name="about_where">Где смотреть</string>
     <string name="accent_title">Цвет акцента</string>
     <string name="accent_cyan">Бирюзовый</string>
     <string name="accent_violet">Фиолетовый</string>
