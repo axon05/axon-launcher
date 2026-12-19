@@ -61,6 +61,16 @@
     <string name="search_loading">Szukanie we wszystkich serwisach …</string>
     <string name="search_failed">Usługa wyszukiwania jest teraz niedostępna.</string>
     <string name="search_no_titles">Brak filmów i seriali dla „%1$s”.</string>
+    <string name="search_key_title">Filmy i seriale wymagają klucza TMDB</string>
+    <string name="search_key_text">TMDB daje darmowy klucz do prywatnego, niekomercyjnego użytku: załóż konto na themoviedb.org, poproś o klucz w Ustawieniach → API i wpisz go tutaj.</string>
+    <string name="search_key_rejected">TMDB nie przyjął klucza. Sprawdź go w Ustawieniach → Klucz TMDB.</string>
+    <string name="tmdb_key_title">Klucz TMDB</string>
+    <string name="tmdb_key_set">Ustawiony: filmy i seriale pojawiają się w wyszukiwaniu</string>
+    <string name="tmdb_key_unset">Nieustawiony: potrzebny do filmów i seriali w wyszukiwaniu</string>
+    <string name="tmdb_key_hint">Token dostępu do odczytu lub klucz API</string>
+    <string name="tmdb_key_remove">Usuń</string>
+    <string name="tmdb_key_dialog_text">Załóż darmowe konto na themoviedb.org i poproś o klucz w Ustawieniach → API. Potem wpisz lub wklej tutaj token dostępu do odczytu albo klucz API.</string>
+    <string name="tmdb_key_dialog_set">Klucz jest ustawiony. Wpisz nowy, aby go zastąpić, albo go usuń.</string>
     <string name="search_apps">Aplikacje</string>
     <string name="search_in_app">Szukaj w aplikacji</string>
     <string name="search_hint">Szukaj filmów, seriali i aplikacji</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">Zeskanuj telefonem, aby otworzyć kod źródłowy</string>
     <string name="about_licenses">Licencje</string>
     <string name="about_data">Dane filmów i seriali</string>
+    <string name="about_where">Gdzie obejrzeć</string>
     <string name="accent_title">Kolor akcentu</string>
     <string name="accent_cyan">Cyjan</string>
     <string name="accent_violet">Fioletowy</string>
