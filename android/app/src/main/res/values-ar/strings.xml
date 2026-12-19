@@ -61,6 +61,16 @@
     <string name="search_loading">جارٍ البحث في كل الخدمات …</string>
     <string name="search_failed">خدمة البحث غير متاحة حاليًا.</string>
     <string name="search_no_titles">لا توجد أفلام أو مسلسلات لـ «%1$s».</string>
+    <string name="search_key_title">تحتاج الأفلام والمسلسلات إلى مفتاح TMDB</string>
+    <string name="search_key_text">يقدّم TMDB مفتاحًا مجانيًا للاستخدام الشخصي غير التجاري: أنشئ حسابًا على themoviedb.org، واطلب مفتاحًا من الإعدادات ← API، ثم أدخله هنا.</string>
+    <string name="search_key_rejected">لم يقبل TMDB المفتاح. تحقّق منه في الإعدادات ← مفتاح TMDB.</string>
+    <string name="tmdb_key_title">مفتاح TMDB</string>
+    <string name="tmdb_key_set">مُعدّ: تظهر الأفلام والمسلسلات في البحث</string>
+    <string name="tmdb_key_unset">غير مُعدّ: مطلوب للأفلام والمسلسلات في البحث</string>
+    <string name="tmdb_key_hint">رمز الوصول للقراءة أو مفتاح API</string>
+    <string name="tmdb_key_remove">إزالة</string>
+    <string name="tmdb_key_dialog_text">أنشئ حسابًا مجانيًا على themoviedb.org واطلب مفتاحًا من الإعدادات ← API. ثم اكتب أو الصق هنا رمز الوصول للقراءة أو مفتاح API.</string>
+    <string name="tmdb_key_dialog_set">يوجد مفتاح مُعدّ. أدخل مفتاحًا جديدًا لاستبداله، أو أزله.</string>
     <string name="search_apps">التطبيقات</string>
     <string name="search_in_app">البحث في تطبيق</string>
     <string name="search_hint">ابحث عن أفلام ومسلسلات وتطبيقات</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">امسح بهاتفك لفتح الشيفرة المصدرية</string>
     <string name="about_licenses">التراخيص</string>
     <string name="about_data">بيانات الأفلام والمسلسلات</string>
+    <string name="about_where">أين تشاهده</string>
     <string name="accent_title">لون التمييز</string>
     <string name="accent_cyan">سماوي</string>
     <string name="accent_violet">بنفسجي</string>
