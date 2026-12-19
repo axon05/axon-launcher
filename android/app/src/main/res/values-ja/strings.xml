@@ -61,6 +61,16 @@
     <string name="search_loading">すべてのサービスを検索中 …</string>
     <string name="search_failed">現在、検索サービスに接続できません。</string>
     <string name="search_no_titles">「%1$s」の映画やドラマはありません。</string>
+    <string name="search_key_title">映画とドラマには TMDB キーが必要です</string>
+    <string name="search_key_text">TMDB は個人の非商用利用向けに無料でキーを発行しています。themoviedb.org でアカウントを作成し、設定 → API でキーを申請して、ここに入力してください。</string>
+    <string name="search_key_rejected">TMDB がキーを受け付けませんでした。設定 → TMDB キーで確認してください。</string>
+    <string name="tmdb_key_title">TMDB キー</string>
+    <string name="tmdb_key_set">設定済み：検索に映画とドラマが表示されます</string>
+    <string name="tmdb_key_unset">未設定：検索で映画とドラマを表示するのに必要です</string>
+    <string name="tmdb_key_hint">読み取りアクセストークンまたは API キー</string>
+    <string name="tmdb_key_remove">削除</string>
+    <string name="tmdb_key_dialog_text">themoviedb.org で無料アカウントを作成し、設定 → API でキーを申請してください。読み取りアクセストークンまたは API キーをここに入力するか貼り付けます。</string>
+    <string name="tmdb_key_dialog_set">キーが設定されています。新しいキーを入力して置き換えるか、削除してください。</string>
     <string name="search_apps">アプリ</string>
     <string name="search_in_app">アプリ内で検索</string>
     <string name="search_hint">映画、ドラマ、アプリを検索</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">スマートフォンでスキャンしてソースコードを開く</string>
     <string name="about_licenses">ライセンス</string>
     <string name="about_data">映画とドラマのデータ</string>
+    <string name="about_where">視聴できる場所</string>
     <string name="accent_title">アクセントカラー</string>
     <string name="accent_cyan">シアン</string>
     <string name="accent_violet">バイオレット</string>
