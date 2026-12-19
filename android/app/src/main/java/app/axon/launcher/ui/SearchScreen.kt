@@ -3,6 +3,14 @@
 package app.axon.launcher.ui
 
 import app.axon.launcher.R
+import androidx.compose.material3.Button
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -58,6 +66,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Search
@@ -185,6 +194,7 @@ private sealed interface Phase {
     data object Idle : Phase
     data object Loading : Phase
     data object Failed : Phase
+    data object KeyRejected : Phase
     data class Done(val titles: List<ContentTitle>) : Phase
 }
 
@@ -218,6 +228,8 @@ fun SearchScreen(
     spoken: Pair<Int, String>,
     /** Accessory batteries for the footer. */
     batteries: List<app.axon.launcher.DeviceBattery>,
+    /** Stores a TMDB key entered from the banner. */
+    onSaveKey: (String) -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
     // The bar unfolds from the middle of the top bar, where the player was.
@@ -234,7 +246,7 @@ fun SearchScreen(
             )
         // Results appear where the app row was (each card animates in).
         val body = Modifier.animateEnterExit(enter = EnterTransition.None, exit = ExitTransition.None)
-        SearchContent(apps, targets, history, appArt, contentSearch, sounds, onRemember, onClearHistory, onSearchIn, onOpenOffer, onLaunchApp, onVoice, bar, body, bridge, spoken, batteries)
+        SearchContent(apps, targets, history, appArt, contentSearch, sounds, onRemember, onClearHistory, onSearchIn, onOpenOffer, onLaunchApp, onVoice, bar, body, bridge, spoken, batteries, onSaveKey)
     }
 }
 
@@ -257,6 +269,7 @@ private fun SearchContent(
     bridge: SearchBridge,
     spoken: Pair<Int, String>,
     batteries: List<app.axon.launcher.DeviceBattery>,
+    onSaveKey: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -280,15 +293,20 @@ private fun SearchContent(
         keyboard?.show()
     }
 
-    // Query the catalogue once typing pauses; earlier queries come from the cache.
-    LaunchedEffect(q) {
+    // Query the catalogue once typing pauses; earlier queries come from the cache. Without a TMDB key the search is
+    // done right away (the banner explains why), so focus can move to the apps.
+    var catalogue by remember { mutableStateOf(contentSearch.available) }
+    LaunchedEffect(q, catalogue) {
         if (q.length < 2) { phase = Phase.Idle; return@LaunchedEffect }
+        if (!catalogue) { phase = Phase.Done(emptyList()); return@LaunchedEffect }
         delay(TYPING_PAUSE_MS)
         if (phase !is Phase.Done) phase = Phase.Loading
         phase = try {
             Phase.Done(withContext(Dispatchers.IO) { contentSearch.search(q) })
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e // cancelled by a newer keystroke, not an error
+        } catch (_: ContentSearch.KeyRejected) {
+            Phase.KeyRejected
         } catch (_: Exception) {
             Phase.Failed
         }
@@ -298,7 +316,7 @@ private fun SearchContent(
     var focusResults by remember { mutableStateOf(false) }
     LaunchedEffect(phase, focusResults) {
         if (!focusResults) return@LaunchedEffect
-        if (phase is Phase.Done || phase == Phase.Failed) {
+        if (phase is Phase.Done || phase == Phase.Failed || phase == Phase.KeyRejected) {
             withFrameNanos { }
             withFrameNanos { }
             if (runCatching { firstResult.requestFocus() }.isFailure) runCatching { field.requestFocus() }
@@ -328,11 +346,18 @@ private fun SearchContent(
     }
     val appTargets = remember(targets) { targets.filter { it.id != GoogleTv.GOOGLE } }
 
+    // Back on the poster after the details close. One frame later: until then the details still hold the focus.
+    var refocus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(refocus) {
+        val id = refocus ?: return@LaunchedEffect
+        withFrameNanos { }
+        posterFocus[id]?.let { runCatching { it.requestFocus() } }
+        refocus = null
+    }
     fun closeDetails() {
         sounds.playBack()
-        val id = details?.id
+        refocus = details?.id
         details = null
-        id?.let { posterFocus[it] }?.let { runCatching { it.requestFocus() } }
     }
     BackHandler(enabled = details != null) { closeDetails() }
 
@@ -445,8 +470,13 @@ private fun SearchContent(
                 CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoView) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     var index = 0
-                    val titlesIndex = index++
-                    run {
+                    if (!catalogue && q.isNotEmpty()) KeyBanner(firstResult, sounds) { k ->
+                        onSaveKey(k)
+                        catalogue = contentSearch.available
+                        focusResults = true
+                    }
+                    if (catalogue) {
+                        val titlesIndex = index++
                         Section(
                             titlesIndex,
                             { SectionHeader(stringResource(R.string.search_titles), MaterialShapes.Sunny, Icons.Rounded.Movie, titles.size.takeIf { it > 0 }?.toString()) },
@@ -464,6 +494,7 @@ private fun SearchContent(
                                     Text(stringResource(R.string.search_loading), style = type.bodyLargeEmphasized, color = scheme.onSurfaceVariant)
                                 }
                                 Phase.Failed -> Notice(Icons.Rounded.CloudOff, stringResource(R.string.search_failed))
+                                Phase.KeyRejected -> Notice(Icons.Rounded.Key, stringResource(R.string.search_key_rejected))
                                 is Phase.Done -> if (p.titles.isEmpty()) {
                                     Notice(Icons.Rounded.Movie, stringResource(R.string.search_no_titles, q))
                                 } else {
@@ -506,7 +537,7 @@ private fun SearchContent(
                                             size = appSize,
                                             modifier = Modifier
                                                 .riseIn(i, "app:" + entry.appId)
-                                                .then(if (i == 0 && titles.isEmpty()) Modifier.focusRequester(firstResult) else Modifier),
+                                                .then(if (i == 0 && titles.isEmpty() && catalogue) Modifier.focusRequester(firstResult) else Modifier),
                                         ) { sounds.playSelect(); onRemember(q); onLaunchApp(entry) }
                                     }
                                 }
@@ -560,11 +591,8 @@ private fun SearchContent(
                     appArt = appArt,
                     contentSearch = contentSearch,
                     onOpen = { offer -> sounds.playSelect(); onOpenOffer(t, offer) },
-                    onClose = {
-                        sounds.playBack()
-                        details = null
-                        posterFocus[t.id]?.let { runCatching { it.requestFocus() } }
-                    },
+                    onClose = ::closeDetails,
+                    holdFocus = details != null,
                 )
             }
         }
@@ -753,6 +781,81 @@ private fun SearchBar(
 }
 
 /** Empty state before typing: a shape that morphs from circle to cookie once, plus a short hint. */
+/**
+ * Shown instead of the movies and shows row while the TV has no TMDB key: what the key is for, where to get one for
+ * free, and a field to enter it right here. It springs in, and the shape behind the key keeps turning and morphing
+ * slowly (draw phase only, no recomposition).
+ */
+@Composable
+private fun KeyBanner(field: FocusRequester, sounds: UiSounds, onSave: (String) -> Unit) {
+    var key by remember { mutableStateOf("") }
+    val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val enter = remember { Animatable(0f) }
+    val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring) }
+    val loop = rememberInfiniteTransition(label = "key")
+    val turn by loop.animateFloat(0f, 360f, infiniteRepeatable(tween(14_000, easing = LinearEasing)), label = "turn")
+    val morph = loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "morph")
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = scheme.secondaryContainer,
+        contentColor = scheme.onSecondaryContainer,
+        modifier = Modifier
+            .padding(horizontal = 48.dp, vertical = 12.dp)
+            .fillMaxWidth()
+            .graphicsLayer {
+                val e = enter.value
+                alpha = e.coerceIn(0f, 1f)
+                scaleX = 0.92f + 0.08f * e
+                scaleY = 0.92f + 0.08f * e
+                translationY = (1f - e) * 40f
+            },
+    ) {
+        Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { rotationZ = turn }
+                        .morphBackground(morph, rest = scheme.primary, selectedFill = scheme.primary, selectedShape = MaterialShapes.Cookie9Sided),
+                )
+                Icon(Icons.Rounded.Key, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(36.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.search_key_title), style = type.titleLargeEmphasized)
+                Text(stringResource(R.string.search_key_text), style = type.bodyLarge)
+                Row(
+                    Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = key,
+                        onValueChange = { key = it.filterNot(Char::isWhitespace).take(400) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.tmdb_key_hint)) },
+                        textStyle = type.bodyLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                        // No suggestions or autocorrect: the key has to arrive exactly as typed.
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                            autoCorrectEnabled = false,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (key.length >= 20) { sounds.playSelect(); onSave(key) } }),
+                        modifier = Modifier.weight(1f).focusRequester(field),
+                    )
+                    Button(onClick = { sounds.playSelect(); onSave(key) }, enabled = key.length >= 20) {
+                        Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.save))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun EmptyHint() {
     val scheme = MaterialTheme.colorScheme
@@ -1007,6 +1110,8 @@ private fun TitleDetails(
     contentSearch: ContentSearch,
     onOpen: (ContentOffer) -> Unit,
     onClose: () -> Unit,
+    /** While open, focus stays inside; when closing, it may go back to the results. */
+    holdFocus: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -1019,7 +1124,7 @@ private fun TitleDetails(
         // Keep focus inside the details (Back closes them).
         modifier = Modifier
             .width(800.dp)
-            .focusProperties { onExit = { cancelFocusChange() } }
+            .focusProperties { onExit = { if (holdFocus) cancelFocusChange() } }
             .focusGroup(),
     ) {
         Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
