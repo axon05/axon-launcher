@@ -7,20 +7,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContentSearchTest {
-    @Test fun streamingServicesMapToTheirTvApps() {
-        assertEquals("com.netflix.ninja", ContentSearch.appFor("netflix"))
-        assertEquals("com.netflix.ninja", ContentSearch.appFor("netflixbasicwithads"))
-        assertEquals("com.amazon.amazonvideo.livingroom", ContentSearch.appFor("amazonprime"))
-        assertEquals("com.amazon.amazonvideo.livingroom", ContentSearch.appFor("amazonhbomax"))
-        assertEquals("com.apple.atve.androidtv.appletv", ContentSearch.appFor("itunes"))
-        assertEquals("com.disney.disneyplus", ContentSearch.appFor("disneyplus"))
-        assertEquals("de.prosiebensat1digital.seventv", ContentSearch.appFor("joynde"))
+    @Test fun providersMapToTheirTvApps() {
+        assertEquals("com.netflix.ninja", ContentSearch.appFor("Netflix"))
+        assertEquals("com.netflix.ninja", ContentSearch.appFor("Netflix Standard with Ads"))
+        assertEquals("com.amazon.amazonvideo.livingroom", ContentSearch.appFor("Amazon Prime Video"))
+        assertEquals("com.amazon.amazonvideo.livingroom", ContentSearch.appFor("HBO Max Amazon Channel"))
+        assertEquals("com.amazon.amazonvideo.livingroom", ContentSearch.appFor("ZDF Select Amazon Channel "))
+        assertEquals("com.apple.atve.androidtv.appletv", ContentSearch.appFor("Apple TV Store"))
+        assertEquals("com.apple.atve.androidtv.appletv", ContentSearch.appFor("ARD Plus Apple TV channel"))
+        assertEquals("com.disney.disneyplus", ContentSearch.appFor("Disney Plus"))
+        assertEquals("com.wbd.stream", ContentSearch.appFor("HBO Max"))
+        assertEquals("de.prosiebensat1digital.seventv", ContentSearch.appFor("Joyn Plus"))
+        assertEquals("de.cbc.vp2gen.rtlplus.tv", ContentSearch.appFor("RTL+"))
     }
 
-    @Test fun shopsWithoutATvAppAreNotOffered() {
-        assertNull(ContentSearch.appFor("amazondvdbr"))
-        assertNull(ContentSearch.appFor("videobuster"))
-        assertNull(ContentSearch.appFor("thalia"))
+    @Test fun storesWithoutATvAppMapToNothing() {
+        assertNull(ContentSearch.appFor("Videobuster"))
+        assertNull(ContentSearch.appFor("Rakuten TV"))
+        assertNull(ContentSearch.appFor("JustWatch TV Free"))
     }
 
     @Test fun testTitlesArePublicDomainFilmsWithDrawnPosters() {
