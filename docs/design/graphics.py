@@ -129,7 +129,8 @@ def features(c, mode):
 
 HEADERS = {
     'developers': ('code_blocks', 'cookie', 'Developer guide', 'Build, test and release Axon Launcher'),
-    'justwatch': ('movie', 'cookie12', "JustWatch's terms", 'What JustWatch says about using its API'),
+    'justwatch': ('movie', 'cookie12', 'From JustWatch to TMDB', 'Why the movie search changed its catalogue'),
+    'troubleshooting': ('build', 'sunny', 'Troubleshooting', "When something doesn't work as it should"),
 }
 
 
@@ -197,7 +198,7 @@ def architecture(c, mode):
             ('music_note', 'MediaNotificationService', 'What plays, for the player', 'tertiary', 250),
             ('layers', 'ProgressSurface', 'Progress bar, own thread', 'tertiary', 460)]
     right = [('system_update', 'Updater', 'GitHub releases, install', 'secondary', 40),
-             ('search', 'ContentSearch', 'Movies and shows, JustWatch', 'secondary', 250),
+             ('search', 'ContentSearch', 'Movies and shows, TMDB', 'secondary', 250),
              ('partly_cloudy_day', 'Weather', 'ipwho.is and Open-Meteo', 'secondary', 460)]
     for ic, t, sub, tone, y in left:
         box(20, y, 340, 100, ic, t, sub, tone)
