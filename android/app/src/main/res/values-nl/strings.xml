@@ -61,6 +61,16 @@
     <string name="search_loading">Zoeken in alle diensten …</string>
     <string name="search_failed">De zoekdienst is nu niet bereikbaar.</string>
     <string name="search_no_titles">Geen films of series voor „%1$s”.</string>
+    <string name="search_key_title">Films en series hebben een TMDB-sleutel nodig</string>
+    <string name="search_key_text">TMDB geeft een gratis sleutel voor privé, niet-commercieel gebruik: maak een account op themoviedb.org, vraag een sleutel aan onder Instellingen → API en voer hem hier in.</string>
+    <string name="search_key_rejected">TMDB heeft de sleutel niet geaccepteerd. Controleer hem onder Instellingen → TMDB-sleutel.</string>
+    <string name="tmdb_key_title">TMDB-sleutel</string>
+    <string name="tmdb_key_set">Ingesteld: films en series verschijnen in de zoekresultaten</string>
+    <string name="tmdb_key_unset">Niet ingesteld: nodig voor films en series in de zoekresultaten</string>
+    <string name="tmdb_key_hint">Leestoegangstoken of API-sleutel</string>
+    <string name="tmdb_key_remove">Verwijderen</string>
+    <string name="tmdb_key_dialog_text">Maak een gratis account op themoviedb.org en vraag een sleutel aan onder Instellingen → API. Typ of plak dan hier het leestoegangstoken of de API-sleutel.</string>
+    <string name="tmdb_key_dialog_set">Er is een sleutel ingesteld. Voer een nieuwe in om hem te vervangen, of verwijder hem.</string>
     <string name="search_apps">Apps</string>
     <string name="search_in_app">Zoeken in een app</string>
     <string name="search_hint">Zoek films, series en apps</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">Scan met je telefoon om de broncode te openen</string>
     <string name="about_licenses">Licenties</string>
     <string name="about_data">Film- en seriegegevens</string>
+    <string name="about_where">Waar te zien</string>
     <string name="accent_title">Accentkleur</string>
     <string name="accent_cyan">Cyaan</string>
     <string name="accent_violet">Violet</string>
