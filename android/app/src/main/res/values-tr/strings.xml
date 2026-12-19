@@ -61,6 +61,16 @@
     <string name="search_loading">Tüm hizmetlerde aranıyor …</string>
     <string name="search_failed">Arama hizmetine şu anda ulaşılamıyor.</string>
     <string name="search_no_titles">“%1$s” için film veya dizi yok.</string>
+    <string name="search_key_title">Filmler ve diziler için TMDB anahtarı gerekir</string>
+    <string name="search_key_text">TMDB kişisel, ticari olmayan kullanım için ücretsiz anahtar verir: themoviedb.org\'da hesap aç, Ayarlar → API altında anahtar iste ve buraya gir.</string>
+    <string name="search_key_rejected">TMDB anahtarı kabul etmedi. Ayarlar → TMDB anahtarı bölümünden kontrol et.</string>
+    <string name="tmdb_key_title">TMDB anahtarı</string>
+    <string name="tmdb_key_set">Ayarlandı: filmler ve diziler aramada görünür</string>
+    <string name="tmdb_key_unset">Ayarlanmadı: aramada filmler ve diziler için gerekli</string>
+    <string name="tmdb_key_hint">Okuma erişim belirteci veya API anahtarı</string>
+    <string name="tmdb_key_remove">Kaldır</string>
+    <string name="tmdb_key_dialog_text">themoviedb.org\'da ücretsiz hesap aç ve Ayarlar → API altında anahtar iste. Sonra okuma erişim belirtecini veya API anahtarını buraya yaz ya da yapıştır.</string>
+    <string name="tmdb_key_dialog_set">Bir anahtar ayarlı. Değiştirmek için yenisini gir ya da kaldır.</string>
     <string name="search_apps">Uygulamalar</string>
     <string name="search_in_app">Bir uygulamada ara</string>
     <string name="search_hint">Film, dizi ve uygulama ara</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">Kaynak kodunu açmak için telefonunla tara</string>
     <string name="about_licenses">Lisanslar</string>
     <string name="about_data">Film ve dizi verileri</string>
+    <string name="about_where">Nerede izlenir</string>
     <string name="accent_title">Vurgu rengi</string>
     <string name="accent_cyan">Camgöbeği</string>
     <string name="accent_violet">Mor</string>
