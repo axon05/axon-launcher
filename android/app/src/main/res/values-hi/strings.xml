@@ -61,6 +61,16 @@
     <string name="search_loading">सभी सेवाओं में खोज रहे हैं …</string>
     <string name="search_failed">खोज सेवा अभी उपलब्ध नहीं है।</string>
     <string name="search_no_titles">“%1$s” के लिए कोई फ़िल्म या शो नहीं।</string>
+    <string name="search_key_title">फ़िल्मों और शो के लिए TMDB कुंजी चाहिए</string>
+    <string name="search_key_text">TMDB निजी, गैर-व्यावसायिक उपयोग के लिए मुफ़्त कुंजी देता है: themoviedb.org पर खाता बनाएँ, Settings → API में कुंजी माँगें और उसे यहाँ डालें।</string>
+    <string name="search_key_rejected">TMDB ने कुंजी स्वीकार नहीं की। सेटिंग → TMDB कुंजी में उसे जाँचें।</string>
+    <string name="tmdb_key_title">TMDB कुंजी</string>
+    <string name="tmdb_key_set">सेट है: खोज में फ़िल्में और शो दिखते हैं</string>
+    <string name="tmdb_key_unset">सेट नहीं है: खोज में फ़िल्मों और शो के लिए ज़रूरी</string>
+    <string name="tmdb_key_hint">रीड एक्सेस टोकन या API कुंजी</string>
+    <string name="tmdb_key_remove">हटाएँ</string>
+    <string name="tmdb_key_dialog_text">themoviedb.org पर मुफ़्त खाता बनाएँ और Settings → API में कुंजी माँगें। फिर रीड एक्सेस टोकन या API कुंजी यहाँ टाइप या पेस्ट करें।</string>
+    <string name="tmdb_key_dialog_set">एक कुंजी सेट है। उसे बदलने के लिए नई कुंजी डालें, या उसे हटाएँ।</string>
     <string name="search_apps">ऐप्स</string>
     <string name="search_in_app">किसी ऐप में खोजें</string>
     <string name="search_hint">फ़िल्में, शो और ऐप्स खोजें</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">सोर्स कोड खोलने के लिए फ़ोन से स्कैन करें</string>
     <string name="about_licenses">लाइसेंस</string>
     <string name="about_data">फ़िल्म और शो डेटा</string>
+    <string name="about_where">कहाँ देखें</string>
     <string name="accent_title">एक्सेंट रंग</string>
     <string name="accent_cyan">सियान</string>
     <string name="accent_violet">बैंगनी</string>
