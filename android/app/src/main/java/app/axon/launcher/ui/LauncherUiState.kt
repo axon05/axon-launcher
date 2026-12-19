@@ -52,6 +52,8 @@ sealed interface Overlay {
     data class RenameInput(val entry: CatalogEntry) : Overlay
     data object Inputs : Overlay
     data object Settings : Overlay
+    /** Enter or remove the TMDB key (from the settings). */
+    data object TmdbKey : Overlay
     /** The launcher's own search screen. */
     data object Search : Overlay
     /** Profile switcher backed by the TV's system accounts. */
@@ -100,6 +102,8 @@ data class LauncherState(
     val updateProgress: Float = 0f,
     /** Result of the last update check started from the settings. */
     val updateCheck: UpdateCheck = UpdateCheck.IDLE,
+    /** Whether a TMDB key is stored (movies and shows in the search). */
+    val tmdbKeySet: Boolean = false,
     val network: NetworkKind = NetworkKind.NONE,
     val systemActions: List<SystemAction> = emptyList(),
     val screen: Screen = Screen.HOME,
