@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Search: films and series from all streaming services (catalogue and posters from JustWatch). -->
+    <!-- Updates of the launcher (GitHub) and the weather (Open-Meteo). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Installs new releases of the launcher itself; the user confirms every install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
