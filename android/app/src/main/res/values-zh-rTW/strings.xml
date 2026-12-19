@@ -61,6 +61,16 @@
     <string name="search_loading">正在搜尋所有服務 …</string>
     <string name="search_failed">目前無法連線到搜尋服務。</string>
     <string name="search_no_titles">沒有與「%1$s」相關的電影或影集。</string>
+    <string name="search_key_title">電影和影集需要 TMDB 金鑰</string>
+    <string name="search_key_text">TMDB 為個人非商業用途免費提供金鑰：在 themoviedb.org 註冊帳戶，在「設定 → API」中申請金鑰，然後在這裡輸入。</string>
+    <string name="search_key_rejected">TMDB 未接受此金鑰。請在「設定 → TMDB 金鑰」中檢查。</string>
+    <string name="tmdb_key_title">TMDB 金鑰</string>
+    <string name="tmdb_key_set">已設定：搜尋中會顯示電影和影集</string>
+    <string name="tmdb_key_unset">未設定：搜尋電影和影集時需要</string>
+    <string name="tmdb_key_hint">讀取存取權杖或 API 金鑰</string>
+    <string name="tmdb_key_remove">移除</string>
+    <string name="tmdb_key_dialog_text">在 themoviedb.org 註冊免費帳戶，並在「設定 → API」中申請金鑰。然後在這裡輸入或貼上讀取存取權杖或 API 金鑰。</string>
+    <string name="tmdb_key_dialog_set">已設定金鑰。輸入新金鑰即可取代，或將其移除。</string>
     <string name="search_apps">應用程式</string>
     <string name="search_in_app">在應用程式中搜尋</string>
     <string name="search_hint">搜尋電影、影集和應用程式</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">用手機掃描以開啟原始碼</string>
     <string name="about_licenses">授權</string>
     <string name="about_data">電影和影集資料</string>
+    <string name="about_where">在哪裡看</string>
     <string name="accent_title">強調色</string>
     <string name="accent_cyan">青色</string>
     <string name="accent_violet">紫色</string>
