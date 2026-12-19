@@ -583,6 +583,7 @@ python3 -m venv .venv && .venv/bin/pip install fonttools uharfbuzz
 android/app/src/main/java/app/axon/launcher/
   AxonApp.kt               Application class: installs the crash log in every process
   HomeActivity.kt          The home screen activity: state, actions, permissions, ADB commands
+  FocusDeferringLayout.kt  Holds the Compose view; focus handed back by Android waits one frame
   KeyRemapService.kt       Accessibility service: Home button, covering Google TV's home, remote buttons
   DeviceCatalog.kt         Apps and HDMI inputs from the system
   LauncherCatalog.kt       Rules for the app list, inputs, remote buttons (unit tested)
