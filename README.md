@@ -29,9 +29,9 @@ Material 3 Expressive, with motion and shapes that feel right on a remote.
 
 - [A look around](#a-look-around)
 - [What it does](#what-it-does)
-- [Install](#install) · [Updates](#updates) · [Languages](#languages)
+- [Install](#install) · [Movies and shows](#movies-and-shows) · [Updates](#updates) · [Languages](#languages)
 - [Privacy](#privacy)
-- [Back to Google TV](#back-to-google-tv)
+- [Troubleshooting](docs/TROUBLESHOOTING.md) · [Back to Google TV](#back-to-google-tv)
 - [Build](#build) · [For developers](#for-developers)
 - [License](#license)
 
@@ -59,7 +59,8 @@ Material 3 Expressive, with motion and shapes that feel right on a remote.
 - **Instant Home.** The Home button lands on Axon without a flash of the old home screen, and the Google TV
   dashboard is still there when you need it.
 - **One search for everything.** Type or speak, and movies and shows from every streaming service show up with
-  posters and how to watch them: free, subscription, rent or buy. Recent searches stay one press away.
+  posters and how to watch them: free, subscription, rent or buy (with a free [TMDB key](#movies-and-shows)).
+  Your apps and the search inside an app work without one. Recent searches stay one press away.
 - **Now playing.** Music and video from any app appear at the top with cover art and live progress. Press once to
   pause, twice for the next track, three times for the previous one; hold to open the app.
 - **Updates itself.** New releases are offered on the TV with what changed, each entry marked New or Fix. One press
@@ -106,7 +107,24 @@ Then set it up once:
    ```
 3. **Remote battery:** Confirm the Bluetooth request on first start.
 
-If anything is missing later, **Settings → Permissions** asks again.
+If anything is missing later, **Settings → Permissions** asks again. More help: [Troubleshooting](docs/TROUBLESHOOTING.md).
+
+### Movies and shows
+
+Movies, shows and where to watch them come from [TMDB](https://www.themoviedb.org), with your own key. It's free
+for private, non-commercial use:
+
+1. Create an account at [themoviedb.org](https://www.themoviedb.org/signup) and request a key under
+   [Settings → API](https://www.themoviedb.org/settings/api).
+2. Enter the **API Read Access Token** or the **API Key** on the TV: right in the banner that the search shows
+   without a key, or in **Settings → TMDB key**. The **Google TV** app on your phone has a keyboard for the long
+   token. Or from a computer:
+   ```bash
+   adb shell am broadcast -a app.axon.launcher.action.CONFIG --es tmdbKey <key>
+   ```
+
+The key stays on the TV: it isn't part of a settings backup and is never shown again. **Settings → TMDB key**
+replaces or removes it (`--es tmdbKey off` over ADB).
 
 ### Updates
 
@@ -150,7 +168,7 @@ of them sees the TV's public IP address. Requests name the launcher (`AxonLaunch
 
 | Service | What it gets | When |
 |---|---|---|
-| [JustWatch](https://www.justwatch.com) | Search terms, the TV's region and language; posters come from its image server | When you search. JustWatch allows non-commercial use of its API: [its statement](docs/JUSTWATCH.md) |
+| [TMDB](https://www.themoviedb.org) | Search terms, the TV's region and language and your TMDB key; posters come from its image server | When you search, only with your key. Where to watch: data by JustWatch, through TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Until 1.1.10 the search used JustWatch directly: [why it changed](docs/JUSTWATCH.md) |
 | [ipwho.is](https://ipwho.is) | The TV's IP address, for the approximate location | Every six hours and after the network changes; off with **Settings → Weather** |
 | [Open-Meteo](https://open-meteo.com) | That location, rounded to about 100 m | About every 30 minutes; off with **Settings → Weather**. No GPS and no location permission. Weather data by Open-Meteo.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | GitHub | A request for the latest release | When the launcher starts, when you return to it and every five minutes while it's on screen. A new version is downloaded only when you choose **Update** |
@@ -185,6 +203,7 @@ The APK ends up in `android/app/build/outputs/apk/debug/app-debug.apk`. It runs 
 
 | Guide | What's in it |
 |---|---|
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Home button, player, movie search and TMDB key, updates, weather, crashes |
 | [Developer guide](docs/DEVELOPERS.md) | Building, the developer menu on the TV, every ADB command, network debugging, logs, releases |
 | [Releases](https://github.com/axon05/axon-launcher/releases) | Every version, each with its documentation (`docs/releases/v<version>.md`) and test protocol |
 | [android-tv-devtools](https://github.com/axon05/android-tv-devtools) | The tools used to test it on the TV: a phone as a Bluetooth remote, load, frame measurements, Perfetto analysis, a stress test, a heap leak finder. They work for any Android TV app |
