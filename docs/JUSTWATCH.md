@@ -9,10 +9,22 @@ apps; the use relied on a note in a third-party library that allowed non-commerc
 
 ## What JustWatch said
 
-On 2026-12-03 Axon asked JustWatch's data partner team whether this use is fine for a free, open source app. On
-2026-12-18 JustWatch answered: these endpoints power justwatch.com and are not meant for third-party apps, and any
-use of JustWatch data needs a paid API licence. The only free option is JustWatch's widget for websites, which
-doesn't fit a TV app.
+On 2026-12-03 Axon asked JustWatch's data partner team by email whether this use is fine for a free, open source
+app. JustWatch's partnerships team answered on 2026-12-18. The answer word for word, without the greeting and the
+signature:
+
+> Thank you for your email.
+>
+> The endpoints apis.justwatch.com/graphql and images.justwatch.com power justwatch.com and are not intended for
+> use by third-party applications. Any use of JustWatch data requires an API licence.
+>
+> Our API licence fees typically start at approximately €900 per month, depending on the countries, providers and
+> refresh frequency.
+>
+> Alternatively we offer the Widget option: A free, non-customisable option that displays streaming information for
+> selected services and markets on a website. Here is the Widget documentation.
+
+The widget is meant for websites and can't be changed, so it doesn't fit a TV app.
 
 ## What changed
 
