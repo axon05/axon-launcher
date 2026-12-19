@@ -61,6 +61,16 @@
     <string name="search_loading">모든 서비스에서 검색 중 …</string>
     <string name="search_failed">지금은 검색 서비스에 연결할 수 없습니다.</string>
     <string name="search_no_titles">\'%1$s\'에 대한 영화나 시리즈가 없습니다.</string>
+    <string name="search_key_title">영화와 시리즈에는 TMDB 키가 필요합니다</string>
+    <string name="search_key_text">TMDB는 개인적, 비상업적 사용을 위해 무료 키를 제공합니다. themoviedb.org에서 계정을 만들고 설정 → API에서 키를 신청한 다음 여기에 입력하세요.</string>
+    <string name="search_key_rejected">TMDB가 키를 받아들이지 않았습니다. 설정 → TMDB 키에서 확인하세요.</string>
+    <string name="tmdb_key_title">TMDB 키</string>
+    <string name="tmdb_key_set">설정됨: 검색에 영화와 시리즈가 표시됩니다</string>
+    <string name="tmdb_key_unset">설정 안 됨: 검색에서 영화와 시리즈에 필요합니다</string>
+    <string name="tmdb_key_hint">읽기 액세스 토큰 또는 API 키</string>
+    <string name="tmdb_key_remove">삭제</string>
+    <string name="tmdb_key_dialog_text">themoviedb.org에서 무료 계정을 만들고 설정 → API에서 키를 신청하세요. 그런 다음 읽기 액세스 토큰이나 API 키를 여기에 입력하거나 붙여넣으세요.</string>
+    <string name="tmdb_key_dialog_set">키가 설정되어 있습니다. 새 키를 입력해 바꾸거나 삭제하세요.</string>
     <string name="search_apps">앱</string>
     <string name="search_in_app">앱에서 검색</string>
     <string name="search_hint">영화, 시리즈, 앱 검색</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">휴대전화로 스캔해 소스 코드 열기</string>
     <string name="about_licenses">라이선스</string>
     <string name="about_data">영화 및 시리즈 데이터</string>
+    <string name="about_where">시청할 수 있는 곳</string>
     <string name="accent_title">강조 색상</string>
     <string name="accent_cyan">시안</string>
     <string name="accent_violet">바이올렛</string>
