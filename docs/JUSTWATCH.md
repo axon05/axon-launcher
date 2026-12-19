@@ -30,8 +30,10 @@ word, without the greeting and the signature:
 > different setup (fewer requests, an attribution format or logo, a link back to JustWatch for each title), please
 > let me know and I'll change the app accordingly, or remove the integration.
 
-JustWatch's partnerships team answered on 2026-12-18. The answer word for word, without the greeting and the
-signature:
+<img alt="The request in the mail client: subject, date, the recipient data-partner@justwatch.com and the text above; the sender's address is blacked out" src="images/justwatch/request.webp" width="100%">
+
+A Junior Partnerships Manager at JustWatch GmbH answered on 2026-12-18, with the data partner team in copy. The
+answer word for word, without the greeting and the signature:
 
 > Thank you for your email.
 >
@@ -43,6 +45,10 @@ signature:
 >
 > Alternatively we offer the Widget option: A free, non-customisable option that displays streaming information for
 > selected services and markets on a website. Here is the Widget documentation.
+
+<img alt="The answer in the mail client: date, data-partner@justwatch.com in copy, the text above and the signature with the JustWatch logo, Junior Partnerships Manager, JustWatch GmbH, London, UK; the name and the personal addresses are blacked out" src="images/justwatch/answer.webp" width="100%">
+
+The pictures come from the mail thread; names and personal addresses are blacked out.
 
 The widget is meant for websites and can't be changed, so it doesn't fit a TV app.
 
