@@ -30,25 +30,13 @@ word, without the greeting and the signature:
 > different setup (fewer requests, an attribution format or logo, a link back to JustWatch for each title), please
 > let me know and I'll change the app accordingly, or remove the integration.
 
-<img alt="The request in the mail client: subject, date, the recipient data-partner@justwatch.com and the text above; the sender's address is blacked out" src="images/justwatch/request.webp" width="100%">
+JustWatch answered on 2026-12-18. In short:
 
-A Junior Partnerships Manager at JustWatch GmbH answered on 2026-12-18, with the data partner team in copy. The
-answer word for word, without the greeting and the signature:
-
-> Thank you for your email.
->
-> The endpoints apis.justwatch.com/graphql and images.justwatch.com power justwatch.com and are not intended for
-> use by third-party applications. Any use of JustWatch data requires an API licence.
->
-> Our API licence fees typically start at approximately €900 per month, depending on the countries, providers and
-> refresh frequency.
->
-> Alternatively we offer the Widget option: A free, non-customisable option that displays streaming information for
-> selected services and markets on a website. Here is the Widget documentation.
-
-<img alt="The answer in the mail client: date, data-partner@justwatch.com in copy, the text above and the signature with the JustWatch logo, Junior Partnerships Manager, JustWatch GmbH, London, UK; the name and the personal addresses are blacked out" src="images/justwatch/answer.webp" width="100%">
-
-The pictures come from the mail thread; names and personal addresses are blacked out.
+- `apis.justwatch.com/graphql` and `images.justwatch.com` power justwatch.com and aren't meant for third-party
+  apps. Any use of JustWatch data needs an API licence.
+- The licence is paid: per JustWatch, fees typically start at about €900 a month, depending on countries, providers
+  and refresh frequency.
+- As a free alternative JustWatch offers a widget that shows streaming information on a website.
 
 The widget is meant for websites and can't be changed, so it doesn't fit a TV app.
 
