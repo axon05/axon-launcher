@@ -61,6 +61,16 @@
     <string name="search_loading">Recherche dans tous les services …</string>
     <string name="search_failed">Le service de recherche est indisponible pour le moment.</string>
     <string name="search_no_titles">Aucun film ni série pour « %1$s ».</string>
+    <string name="search_key_title">Les films et séries demandent une clé TMDB</string>
+    <string name="search_key_text">TMDB fournit une clé gratuite pour un usage privé et non commercial : créez un compte sur themoviedb.org, demandez une clé dans Paramètres → API et saisissez-la ici.</string>
+    <string name="search_key_rejected">TMDB n\'a pas accepté la clé. Vérifiez-la dans Paramètres → Clé TMDB.</string>
+    <string name="tmdb_key_title">Clé TMDB</string>
+    <string name="tmdb_key_set">Définie : les films et séries apparaissent dans la recherche</string>
+    <string name="tmdb_key_unset">Non définie : nécessaire pour les films et séries dans la recherche</string>
+    <string name="tmdb_key_hint">Jeton d\'accès en lecture ou clé API</string>
+    <string name="tmdb_key_remove">Supprimer</string>
+    <string name="tmdb_key_dialog_text">Créez un compte gratuit sur themoviedb.org et demandez une clé dans Paramètres → API. Saisissez ou collez ensuite ici le jeton d\'accès en lecture ou la clé API.</string>
+    <string name="tmdb_key_dialog_set">Une clé est définie. Saisissez-en une nouvelle pour la remplacer, ou supprimez-la.</string>
     <string name="search_apps">Applis</string>
     <string name="search_in_app">Rechercher dans une appli</string>
     <string name="search_hint">Rechercher films, séries et applis</string>
@@ -109,6 +119,7 @@
     <string name="about_source_scan">Scannez avec votre téléphone pour ouvrir le code source</string>
     <string name="about_licenses">Licences</string>
     <string name="about_data">Données des films et séries</string>
+    <string name="about_where">Où regarder</string>
     <string name="accent_title">Couleur d\'accent</string>
     <string name="accent_cyan">Cyan</string>
     <string name="accent_violet">Violet</string>
