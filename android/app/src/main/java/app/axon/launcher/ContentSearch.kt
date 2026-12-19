@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,7 +27,7 @@ data class ContentTitle(
     val title: String,
     val year: Int,
     val show: Boolean,
-    /** Poster URL on JustWatch's image server, or "". */
+    /** Poster URL on TMDB's image server, or "". */
     val posterUrl: String,
     val description: String,
     /** Installed apps that have it, best offer first. */
@@ -38,7 +37,9 @@ data class ContentTitle(
 )
 
 /**
- * Movie and show search across streaming services, using JustWatch's catalogue for the TV's region. Offers are
+ * Movie and show search across streaming services, with TMDB's catalogue (themoviedb.org) for the TV's region and
+ * where to watch from TMDB's watch providers (data by JustWatch, licensed through TMDB). Needs the user's own,
+ * free TMDB key, set over adb and stored only on this TV; without it the search shows a banner instead. Offers are
  * mapped to the apps installed on this TV. All calls block, so run them off the main thread.
  */
 class ContentSearch(private val context: Context) {
@@ -48,48 +49,66 @@ class ContentSearch(private val context: Context) {
     private val posters = object : LruCache<String, Bitmap>(POSTER_CACHE_BYTES) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+    private val keyStore = context.getSharedPreferences(KEY_PREFS, Context.MODE_PRIVATE)
+
+    /** The TMDB key (a v4 read access token or a v3 API key), or "". Kept out of backups and the developer tools. */
+    var key: String
+        get() = keyStore.getString(KEY, "").orEmpty()
+        set(value) {
+            keyStore.edit().putString(KEY, value.trim()).apply()
+            synchronized(results) { results.clear() }
+        }
+
+    /** Whether the search has titles to show: with a key, or with the developer tools' test data. */
+    val available: Boolean get() = key.isNotEmpty() || testTitles || simulateOffline
 
     /**
-     * Titles for [query], most popular first, in the TV's region and the app's language. Falls back to English
-     * and then to the US catalogue for unsupported regions or languages. Throws if the catalogue is unreachable.
+     * Titles for [query], most relevant first, in the TV's region and the app's language, each with the installed
+     * apps that have it. Throws [KeyRejected] if TMDB doesn't accept the key, or another exception if it's unreachable.
      */
     fun search(query: String): List<ContentTitle> {
         val q = query.trim().take(100)
         if (q.isEmpty()) return emptyList()
         if (simulateOffline) throw java.io.IOException("Simulated offline (developer tools)")
         if (testTitles) return testTitles(q)
+        val k = key.ifEmpty { return emptyList() }
         val (country, language) = market()
-        val key = "$country|$language|${q.lowercase()}"
-        synchronized(results) { results[key]?.let { return it } }
-        var failure: Exception? = null
-        for ((c, l) in listOf(country to language, country to "en", "US" to "en").distinct()) {
-            try {
-                val out = request(q, c, l)
-                synchronized(results) { results[key] = out }
-                return out
-            } catch (e: CatalogueError) {
-                failure = e   // unsupported region or language, try the next
-            }
+        val cacheKey = "$country|$language|${q.lowercase()}"
+        synchronized(results) { results[cacheKey]?.let { return it } }
+        val url = "$API/search/multi?include_adult=false&page=1&language=$language-$country&region=$country&query=" +
+            java.net.URLEncoder.encode(q, "UTF-8")
+        val hits = JSONObject(fetch(url, k).decodeToString()).getJSONArray("results")
+        val found = (0 until hits.length()).map { hits.getJSONObject(it) }
+            .filter { it.optString("media_type") == "movie" || it.optString("media_type") == "tv" }
+            .take(MAX_TITLES)
+        // Where to watch: one request per title, a few at a time.
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val out = try {
+            found.map { hit -> pool.submit<ContentTitle?> { parseTitle(hit, country, k) } }.mapNotNull { it.get() }
+        } finally {
+            pool.shutdownNow()
         }
-        throw failure ?: IllegalStateException("search failed")
-    }
-
-    private class CatalogueError(message: String) : Exception(message)
-
-    private fun request(q: String, country: String, language: String): List<ContentTitle> {
-        val body = JSONObject()
-            .put("operationName", "Search")
-            .put("variables", JSONObject()
-                .put("country", country).put("language", language).put("first", MAX_TITLES)
-                .put("filter", JSONObject().put("searchQuery", q).put("includeTitlesWithoutUrl", true)))
-            .put("query", QUERY)
-        val json = JSONObject(post(API, body.toString()))
-        json.optJSONArray("errors")?.let { if (it.length() > 0) throw CatalogueError(it.getJSONObject(0).optString("message")) }
-        val edges = json.getJSONObject("data").getJSONObject("popularTitles").getJSONArray("edges")
-        val out = ArrayList<ContentTitle>(edges.length())
-        for (i in 0 until edges.length()) parseTitle(edges.getJSONObject(i).getJSONObject("node"))?.let(out::add)
+        synchronized(results) { results[cacheKey] = out }
         return out
     }
+
+    /** Developer tools: what kind of key is stored, never the key itself. */
+    val keyKind: String get() = when {
+        key.isEmpty() -> "no key"
+        V3_KEY.matches(key) -> "API key"
+        else -> "read access token"
+    }
+
+    /** Developer tools: one request to TMDB with the key; the time it took in ms. Throws like [search]. */
+    fun check(): Long {
+        val k = key.ifEmpty { throw IllegalStateException("no key") }
+        val start = System.nanoTime()
+        fetch("$API/configuration", k)
+        return (System.nanoTime() - start) / 1_000_000
+    }
+
+    /** TMDB answered 401: the key is wrong or was revoked. */
+    class KeyRejected : Exception("TMDB didn't accept the key")
 
     /** The TV's region (system setting, not the app language) and the app's display language. */
     private fun market(): Pair<String, String> {
@@ -103,7 +122,8 @@ class ContentSearch(private val context: Context) {
         if (url.isEmpty()) return null
         posters.get(url)?.let { return it }
         if (url.startsWith(TEST_POSTER)) return testPoster(url).also { posters.put(url, it) }
-        val bytes = runCatching { get(url) }.getOrNull() ?: return null
+        if (!url.startsWith(IMAGES)) return null
+        val bytes = runCatching { fetch(url, null) }.getOrNull() ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
@@ -157,46 +177,43 @@ class ContentSearch(private val context: Context) {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) posters.evictAll()
     }
 
-    private fun parseTitle(node: JSONObject): ContentTitle? {
-        val content = node.optJSONObject("content") ?: return null
-        val title = content.optString("title").ifBlank { return null }
-        val poster = content.optString("posterUrl").takeIf { it.isNotBlank() && it != "null" }
-            ?.let { IMAGES + it.replace("{profile}", "s332").replace("{format}", "webp") }.orEmpty()
+    private fun parseTitle(hit: JSONObject, country: String, key: String): ContentTitle? {
+        val show = hit.optString("media_type") == "tv"
+        val title = hit.optString(if (show) "name" else "title").ifBlank { return null }
+        val id = hit.optLong("id").takeIf { it > 0 } ?: return null
+        val poster = hit.optString("poster_path").takeIf { it.startsWith("/") }?.let { "$IMAGES/w342$it" }.orEmpty()
+        val year = hit.optString(if (show) "first_air_date" else "release_date").take(4).toIntOrNull() ?: 0
 
-        // Best offer per installed app; services without an app are listed by name.
+        // Best offer per installed app; services without an app are listed by name. A title without providers
+        // (or when they can't be loaded) still shows, with the search in an app.
         val best = LinkedHashMap<String, ContentOffer>()
         val elsewhere = LinkedHashSet<String>()
-        val offers: JSONArray = node.optJSONArray("offers") ?: JSONArray()
-        for (i in 0 until offers.length()) {
-            val o = offers.getJSONObject(i)
-            val kind = when (o.optString("monetizationType")) {
-                "FREE" -> OfferKind.FREE
-                "FLATRATE", "FLATRATE_AND_BUY" -> OfferKind.FLATRATE
-                "ADS" -> OfferKind.ADS
-                "RENT" -> OfferKind.RENT
-                "BUY" -> OfferKind.BUY
-                else -> continue
-            }
-            val pkg = o.optJSONObject("package") ?: continue
-            val technical = pkg.optString("technicalName")
-            val name = pkg.optString("clearName")
-            val app = appFor(technical)
-            if (app == null || !installed(app)) {
-                if (kind <= OfferKind.ADS && name.isNotBlank()) elsewhere += name
-                continue
-            }
-            val current = best[app]
-            if (current == null || kind < current.kind) {
-                best[app] = ContentOffer(app, serviceName(app, name), kind, o.optString("standardWebURL").takeIf { it.startsWith("https://") }.orEmpty())
+        val providers = runCatching {
+            JSONObject(fetch("$API/${if (show) "tv" else "movie"}/$id/watch/providers", key).decodeToString())
+                .getJSONObject("results").optJSONObject(country)
+        }.getOrNull()
+        if (providers != null) {
+            for ((field, kind) in OFFER_FIELDS) {
+                val list = providers.optJSONArray(field) ?: continue
+                for (i in 0 until list.length()) {
+                    val name = list.getJSONObject(i).optString("provider_name").trim()
+                    val app = appFor(name)
+                    if (app == null || !installed(app)) {
+                        if (kind <= OfferKind.ADS && name.isNotBlank()) elsewhere += name
+                        continue
+                    }
+                    val current = best[app]
+                    if (current == null || kind < current.kind) best[app] = ContentOffer(app, serviceName(app, name), kind, "")
+                }
             }
         }
         return ContentTitle(
-            id = node.optString("id"),
+            id = "${if (show) "tv" else "movie"}:$id",
             title = title,
-            year = content.optInt("originalReleaseYear"),
-            show = node.optString("objectType") == "SHOW",
+            year = year,
+            show = show,
             posterUrl = poster,
-            description = content.optString("shortDescription").takeIf { it != "null" }.orEmpty(),
+            description = hit.optString("overview").takeIf { it != "null" }.orEmpty(),
             offers = best.values.sortedBy { it.kind },
             elsewhere = elsewhere.take(4),
         )
@@ -209,37 +226,32 @@ class ContentSearch(private val context: Context) {
         }
     }
 
-    /** The app's own name for merged services (e.g. all Amazon offers open in Prime Video). */
+    /** The app's own name for merged services (e.g. all Amazon channels open in Prime Video). */
     private fun serviceName(app: String, fallback: String): String = APP_NAMES[app] ?: fallback
 
-    private fun post(url: String, body: String): String = open(url).run {
-        requestMethod = "POST"
-        doOutput = true
-        setRequestProperty("Content-Type", "application/json")
-        outputStream.use { it.write(body.toByteArray()) }
-        read(this).decodeToString()
-    }
-
-    private fun get(url: String): ByteArray = read(open(url))
-
-    private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 6000
-        readTimeout = 8000
-        // Says openly who is asking, with a way to get in touch.
-        setRequestProperty("User-Agent", "AxonLauncher/${BuildConfig.VERSION_NAME} (+https://github.com/axon05/axon-launcher)")
-    }
-
-    private fun read(c: HttpURLConnection): ByteArray = try {
-        if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
-        c.inputStream.use { it.readBytes() }
-    } finally {
-        c.disconnect()
+    /** GET [url]; with [key], authorized for TMDB's API (Bearer for a read access token, api_key for a v3 key). */
+    private fun fetch(url: String, key: String?): ByteArray {
+        val full = if (key != null && V3_KEY.matches(key)) "$url${if ('?' in url) '&' else '?'}api_key=$key" else url
+        val c = (URL(full).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 6000
+            readTimeout = 8000
+            setRequestProperty("User-Agent", "AxonLauncher/${BuildConfig.VERSION_NAME} (+https://github.com/axon05/axon-launcher)")
+            if (key != null && !V3_KEY.matches(key)) setRequestProperty("Authorization", "Bearer $key")
+            setRequestProperty("Accept", "application/json")
+        }
+        return try {
+            if (c.responseCode == 401) throw KeyRejected()
+            if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+            c.inputStream.use { it.readBytes() }
+        } finally {
+            c.disconnect()
+        }
     }
 
     companion object {
         /** Developer tools: behave as if the catalogue can't be reached. */
         @Volatile var simulateOffline = false
-        /** Developer tools: answer every search with [TEST_TITLES] instead of asking JustWatch. */
+        /** Developer tools: answer every search with [TEST_TITLES] instead of asking TMDB. */
         @Volatile var testTitles = false
 
         /** Poster "URL" of a test title: this prefix and its index in [TEST_TITLES], drawn on the TV. */
@@ -283,16 +295,20 @@ class ContentSearch(private val context: Context) {
             return top.toInt() to bottom.toInt()
         }
 
-        private const val API = "https://apis.justwatch.com/graphql"
-        private const val IMAGES = "https://images.justwatch.com"
+        private const val API = "https://api.themoviedb.org/3"
+        private const val IMAGES = "https://image.tmdb.org/t/p"
+        private const val KEY_PREFS = "tmdb"
+        private const val KEY = "key"
+        private val V3_KEY = Regex("^[0-9a-f]{32}$")
         private const val MAX_TITLES = 16
         private const val POSTER_PX = 200
         private const val POSTER_CACHE_BYTES = 6 * 1024 * 1024
 
-        private const val QUERY = "query Search(\$country: Country!, \$language: Language!, \$first: Int!, \$filter: TitleFilter) { " +
-            "popularTitles(country: \$country, first: \$first, filter: \$filter) { edges { node { id objectType " +
-            "content(country: \$country, language: \$language) { title originalReleaseYear posterUrl shortDescription } " +
-            "offers(country: \$country, platform: WEB) { monetizationType standardWebURL package { technicalName clearName } } } } } }"
+        /** TMDB's offer lists, best kind first. */
+        private val OFFER_FIELDS = listOf(
+            "free" to OfferKind.FREE, "flatrate" to OfferKind.FLATRATE, "ads" to OfferKind.ADS,
+            "rent" to OfferKind.RENT, "buy" to OfferKind.BUY,
+        )
 
         private val APP_NAMES = mapOf(
             "com.netflix.ninja" to "Netflix",
@@ -302,26 +318,27 @@ class ContentSearch(private val context: Context) {
             "com.google.android.youtube.tv" to "YouTube",
         )
 
-        /** JustWatch service -> Android TV app that plays it, or null if there's none. */
-        internal fun appFor(technical: String): String? = when {
-            technical.startsWith("netflix") -> "com.netflix.ninja"
-            technical == "amazondvdbr" -> null
-            technical.startsWith("amazon") -> "com.amazon.amazonvideo.livingroom"
-            technical == "disneyplus" -> "com.disney.disneyplus"
-            technical == "itunes" || technical == "appletvplus" || technical.startsWith("appletv") -> "com.apple.atve.androidtv.appletv"
-            technical.startsWith("youtube") -> "com.google.android.youtube.tv"
-            technical == "zdf" || technical == "zdffast" -> "com.zdf.android.mediathek"
-            technical.startsWith("ardmediathek") || technical == "ardfast" -> "de.swr.avp.ard.tv"
-            technical == "arte" || technical == "artefast" -> "tv.arte.plus7"
-            technical.startsWith("joyn") -> "de.prosiebensat1digital.seventv"
-            technical == "entertaintv" || technical.startsWith("magentatv") -> "de.telekom.magentatv.tv"
-            technical == "max" -> "com.wbd.stream"
-            technical == "rtlplus" || technical == "rtlplusfast" -> "de.cbc.vp2gen.rtlplus.tv"
-            technical == "plex" -> "com.plexapp.android"
-            technical == "twitch" -> "tv.twitch.android.app"
-            technical == "skyticket" -> "de.sky.online"
-            technical == "dazn" -> "com.dazn"
-            else -> null
+        /** TMDB provider name -> Android TV app that plays it, or null if there's none. */
+        internal fun appFor(provider: String): String? {
+            val n = provider.trim().lowercase()
+            return when {
+                // Channels play inside the app that sells them.
+                n.endsWith("amazon channel") || n.startsWith("amazon") -> "com.amazon.amazonvideo.livingroom"
+                n.endsWith("apple tv channel") || n.startsWith("apple tv") -> "com.apple.atve.androidtv.appletv"
+                n.startsWith("netflix") -> "com.netflix.ninja"
+                n == "disney plus" -> "com.disney.disneyplus"
+                n.startsWith("youtube") -> "com.google.android.youtube.tv"
+                n == "zdf" -> "com.zdf.android.mediathek"
+                n == "ard mediathek" -> "de.swr.avp.ard.tv"
+                n == "arte" -> "tv.arte.plus7"
+                n.startsWith("joyn") -> "de.prosiebensat1digital.seventv"
+                n.startsWith("magentatv") || n.startsWith("magenta tv") -> "de.telekom.magentatv.tv"
+                n == "hbo max" || n == "max" -> "com.wbd.stream"
+                n == "rtl+" -> "de.cbc.vp2gen.rtlplus.tv"
+                n == "plex" -> "com.plexapp.android"
+                n == "wow" -> "de.sky.online"
+                else -> null
+            }
         }
     }
 }
