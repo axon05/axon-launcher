@@ -1,6 +1,7 @@
 package app.axon.launcher.ui
 
 import app.axon.launcher.R
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Person
@@ -307,6 +308,53 @@ fun RenameInputDialog(
     )
 }
 
+/**
+ * Enter the TMDB key for movies and shows in the search (a read access token or an API key from themoviedb.org →
+ * Settings → API), or remove it. The field starts empty; the key is never shown again once saved.
+ */
+@Composable
+fun TmdbKeyDialog(
+    keySet: Boolean,
+    sounds: UiSounds,
+    onSave: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    val fieldFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { fieldFocus.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        icon = { Icon(Icons.Rounded.Key, contentDescription = null) },
+        title = { Text(stringResource(R.string.tmdb_key_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(if (keySet) R.string.tmdb_key_dialog_set else R.string.tmdb_key_dialog_text))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.filterNot(Char::isWhitespace).take(400) },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.tmdb_key_hint)) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                        autoCorrectEnabled = false,
+                    ),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    modifier = Modifier.fillMaxWidth().focusRequester(fieldFocus),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { sounds.playSelect(); onSave(text) }, enabled = text.length >= 20) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (keySet) TextButton(onClick = { sounds.playBack(); onSave("") }) { Text(stringResource(R.string.tmdb_key_remove)) }
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
+}
+
 /** Inputs button: dialog listing the HDMI inputs. */
 @Composable
 fun InputsDialog(
@@ -368,6 +416,8 @@ fun SettingsSidePanel(
     onOpenAbout: () -> Unit = {},
     accent: app.axon.launcher.Accent = app.axon.launcher.Accent.CYAN,
     onCycleAccent: () -> Unit = {},
+    tmdbKeySet: Boolean = false,
+    onOpenTmdbKey: () -> Unit = {},
 ) {
     val firstFocus = remember { FocusRequester() }
     SidePanel(visible = visible, width = 440.dp) {
@@ -399,6 +449,10 @@ fun SettingsSidePanel(
                 stringResource(R.string.set_weather), Icons.Rounded.WbSunny, sounds, onToggleWeather,
                 supporting = stringResource(R.string.set_weather_sub),
                 trailing = { Switch(checked = weatherEnabled, onCheckedChange = null) },
+            )
+            ActionItem(
+                stringResource(R.string.tmdb_key_title), Icons.Rounded.Key, sounds, onOpenTmdbKey,
+                supporting = stringResource(if (tmdbKeySet) R.string.tmdb_key_set else R.string.tmdb_key_unset),
             )
             ActionItem(
                 stringResource(R.string.set_sounds), Icons.Rounded.VolumeUp, sounds, onToggleSounds,
@@ -521,7 +575,13 @@ fun AboutPanel(
             LicenseItem("Google Sans Flex", "SIL Open Font License 1.1 · Google LLC", sounds)
             LicenseItem("Jetpack Compose, Material 3, AndroidX", "Apache License 2.0 · Google LLC", sounds)
             LicenseItem("Material Symbols", "Apache License 2.0 · Google LLC", sounds)
-            LicenseItem(stringResource(R.string.about_data), "JustWatch", sounds)
+            // TMDB's terms: name TMDB with this notice, and JustWatch as the source of where to watch.
+            LicenseItem(
+                "TMDB",
+                stringResource(R.string.about_data) + " · " + stringResource(R.string.about_where) + ": JustWatch · " +
+                    "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                sounds,
+            )
             LicenseItem("Open-Meteo.com", "Weather data · CC BY 4.0", sounds)
             LicenseItem("ipwho.is", "Location for the weather", sounds)
         }
@@ -581,6 +641,7 @@ fun DeveloperPanel(visible: Boolean, state: LauncherState, sounds: UiSounds, onA
             DevAction("Simulate a crash", "The launcher crashes and restarts; the crash is logged", sounds) { onAction("crash") }
             DevSection("Maintenance")
             DevAction("Check for updates now", "Asks GitHub right away", sounds) { onAction("checkUpdate") }
+            DevAction("Check TMDB key", "One request to TMDB; the result is in the status", sounds) { onAction("checkTmdb") }
             DevAction("Reconnect services", "Home button service and media listener", sounds) { onAction("rebind") }
             DevAction("Ask for permissions again", "Runs the first-start prompts", sounds) { onAction("permissions") }
             DevAction("Ask for media access", "The notification access prompt for the player", sounds) { onAction("mediaAccess") }
