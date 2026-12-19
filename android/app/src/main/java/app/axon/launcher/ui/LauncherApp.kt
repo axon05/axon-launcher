@@ -38,6 +38,9 @@ fun LauncherApp(
     onUninstall: (CatalogEntry) -> Unit,
     onStartRenameInput: (CatalogEntry) -> Unit,
     onSaveInputName: (CatalogEntry, String) -> Unit,
+    onOpenTmdbKey: () -> Unit,
+    /** Stores the TMDB key ("" removes it); true when it came from the settings. */
+    onSaveTmdbKey: (String, Boolean) -> Unit,
     onOpenAllApps: () -> Unit,
     onBackToHome: () -> Unit,
     onToggleAllAppsSort: () -> Unit,
@@ -208,6 +211,16 @@ fun LauncherApp(
                 )
             }
 
+            // TMDB key, from the settings
+            if (state.overlay == Overlay.TmdbKey) {
+                TmdbKeyDialog(
+                    keySet = state.tmdbKeySet,
+                    sounds = sounds,
+                    onSave = { onSaveTmdbKey(it, true) },
+                    onCancel = { sounds.playBack(); onSystemAction(SystemAction.SETTINGS) },
+                )
+            }
+
             // HDMI input chooser
             if (state.overlay == Overlay.Inputs) {
                 InputsDialog(
@@ -247,6 +260,8 @@ fun LauncherApp(
                 accent = state.accent,
                 onCycleAccent = { onDeveloperAction("cycleAccent") },
                 onCheckUpdate = onCheckUpdate,
+                tmdbKeySet = state.tmdbKeySet,
+                onOpenTmdbKey = onOpenTmdbKey,
             )
 
             ProfileSwitcherOverlay(
@@ -277,6 +292,7 @@ fun LauncherApp(
                 onOpenOffer = onOpenOffer,
                 onLaunchApp = onLaunchEntry,
                 onVoice = onVoiceSearch,
+                onSaveKey = { onSaveTmdbKey(it, false) },
             )
 
             if (state.overlay == Overlay.HomeButtonPrompt) {
