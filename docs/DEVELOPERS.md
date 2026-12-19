@@ -4,7 +4,7 @@
 </picture>
 
 Everything you need to build, debug and release Axon Launcher. For what the launcher does and how to install it,
-see the [README](../README.md).
+see the [README](../README.md). When something doesn't work, see [Troubleshooting](TROUBLESHOOTING.md).
 
 - [Building](#building)
 - [Setting up a TV over ADB](#setting-up-a-tv-over-adb)
@@ -222,7 +222,7 @@ Every entry, in menu order:
 
 | Group | Entry | Function |
 |---|---|---|
-| Status | Status card | Version, Android, device, Home button service, media listener, app and input count, update state, display mode (resolution, refresh rate, HDR), cores, ABI and memory, where the progress bar is drawn, network debugging, crashes (count, time and type of the last), notification access, TV frame, language and region |
+| Status | Status card | Version, Android, device, Home button service, media listener, app and input count, update state, display mode (resolution, refresh rate, HDR), cores, ABI and memory, where the progress bar is drawn, network debugging, crashes (count, time and type of the last), notification access, TV frame, the TMDB key's kind (never the key) and the result of the last check, language and region |
 | Test data | Demo view | Every profile shows as "Axon" without a picture, the clock shows 4:20 PM, the weather is a sunny 21 °C and popular apps come first (for screenshots) |
 | | Test accounts | Alex, Sam, Maximilian-Alexander, Kim and Jo instead of the Google TV profiles |
 | | Test media | Lorem Ipsum playing in the player; play/pause and the multi-press gestures only change the screen |
@@ -250,6 +250,7 @@ Every entry, in menu order:
 | | Simulate low memory | Releases cached artwork, as on low memory |
 | | Simulate a crash | The launcher crashes on purpose and restarts; the crash shows up in the crash log |
 | Maintenance | Check for updates now | Asks GitHub for a new release right away |
+| | Check TMDB key | One request to TMDB with the stored key; the status card shows "accepted" with the time it took, "rejected" or "unreachable", and the log gets a `TMDB: …` line |
 | | Reconnect services | Reconnects the Home button service and the media listener |
 | | Ask for permissions again | Runs the first-start prompts again |
 | | Ask for media access | Shows the notification access prompt for the player |
@@ -299,6 +300,7 @@ adb shell am broadcast -a app.axon.launcher.action.CONFIG --es dev <entry>
 | Simulate low memory | `trimMemory` | `--ez trimMemory true` |
 | Simulate a crash | `crash` | – |
 | Check for updates now | `checkUpdate` | `--ez checkUpdate true` |
+| Check TMDB key | `checkTmdb` | `--es dev checkTmdb` |
 | Reconnect services | `rebind` | `--ez rebind true` |
 | Ask for permissions again | `permissions` | `--ez resetPermissions true` |
 | Ask for media access | `mediaAccess` | – |
@@ -337,7 +339,7 @@ Several extras can be combined in one call.
 | `--es testMedia on` | Lorem Ipsum playing in the player, with a plain music note instead of a cover or app icon; play/pause works. Your own: `--es testMedia 'Title|Artist'`. Off: `--es testMedia off`. |
 | `--ei testApps 30` | Adds 30 placeholder apps to the app list and the home row (0 removes them). |
 | `--ei testInputs 3` | Adds HDMI inputs "HDMI 1 (test)" and so on (0 removes them). |
-| `--es testTitles on` | The movie and show search answers every query with public domain films (Nosferatu, A Trip to the Moon and others) instead of JustWatch. Their posters are drawn on the TV from a colour gradient and the title, with no network request, and they have no streaming offers. Titles that contain the query come first. Off: `--es testTitles off`. |
+| `--es testTitles on` | The movie and show search answers every query with public domain films (Nosferatu, A Trip to the Moon and others) instead of asking TMDB, also without a key. Their posters are drawn on the TV from a colour gradient and the title, with no network request, and they have no streaming offers. Titles that contain the query come first. Off: `--es testTitles off`. |
 | `--ei remoteBattery 12` | Shows the remote's battery at 12 % (-1 shows the real level again). |
 | `--es network wifi` | Network icon: `wifi`, `ethernet`, `none`, or `off` for the real one. |
 | `--es clock 9:41` | Fixed clock (24-hour input, shown in the TV's format). `off` shows the real time. |
@@ -383,6 +385,7 @@ Several extras can be combined in one call.
 | `--ez weather false` | Weather next to the clock on or off. |
 | `--es homeMode recent` | `recent` (sorted by use) or `classic` (custom layout). |
 | `--ez developer true` | Unlocks the developer menu (`false` hides it). |
+| `--es tmdbKey <key>` | Stores the TMDB key for the movie and show search: the API Read Access Token or the API Key from themoviedb.org → Settings → API. `off` removes it. Kept only on the TV: never logged, shown or backed up. The same as **Settings → TMDB key** or the field in the search's banner. |
 
 ### Maintenance
 
@@ -584,7 +587,7 @@ android/app/src/main/java/app/axon/launcher/
   DeviceCatalog.kt         Apps and HDMI inputs from the system
   LauncherCatalog.kt       Rules for the app list, inputs, remote buttons (unit tested)
   AppOrder.kt              Home row order and popular apps (unit tested)
-  ContentSearch.kt         Movie and show search via JustWatch
+  ContentSearch.kt         Movie and show search via TMDB (key on the TV)
   SearchTyper.kt           Types a search term into another app's search
   MediaNotificationService.kt  Media sessions for the player
   Updater.kt               Update check, download and installation
